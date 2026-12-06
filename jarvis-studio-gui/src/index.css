@@ -30,6 +30,58 @@ html[data-window-visible="false"] *::after {
   --r-sm:        7px;
   --mono:        "Cascadia Mono", "Consolas", "SFMono-Regular", ui-monospace, monospace;
   --display:     "Segoe UI", "Arial", sans-serif;
+  /* Design tokens, from the phone (3.1): spacing, radii, type, motion, surfaces. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-pill: 999px;
+  --fs-2xs: 10.5px;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 20px;
+  --fs-2xl: 24px;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --tracking-label: 0.09em; /* small uppercase eyebrow labels */
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-inout: cubic-bezier(0.4, 0, 0.2, 1);
+  --surface-1: #0e1116;
+  --surface-2: #12161c;
+  --surface-3: #181d25;
+  --line-1: rgba(255, 255, 255, 0.07);
+  --line-2: rgba(255, 255, 255, 0.11);
+  --line-accent: color-mix(in srgb, var(--accent) 38%, transparent);
+  --color-danger: #ff6b7d;
+  --color-danger-soft: #ff97a3;
+  --color-success: #4ade9b;
+  --color-warn: #ffb648;
+  --on-accent: #03121a; /* text on a solid accent fill */
+  --elev-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --elev-2: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --elev-3: 0 24px 60px rgba(0, 0, 0, 0.6);
+  --glow-sm: 0 0 12px color-mix(in srgb, var(--accent) 28%, transparent);
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  --sp-sheet: var(--surface-1);
+  --sp-well: var(--surface-2);
+  --sp-field: #0a0c10;
+  --sp-line: var(--line-1);
+  --sp-line-2: var(--line-2);
+  --sp-warn: var(--color-warn);
 }
 
 html, body, #root {
