@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import ResponseRenderer from "./ResponseRenderer";
 import { ArtifactsOverlay } from "../hud/ArtifactsOverlay";
+import ChatToolActivity from "./ChatToolActivity";
 
 describe("ResponseRenderer text", () => {
   it("draws **bold** and a pipe table instead of raw punctuation", () => {
@@ -65,5 +66,18 @@ describe("artifacts", () => {
     expect(page).toContain("Run in browser");
     expect(page).toContain("&lt;p&gt;");
     expect(page).not.toContain("earlier");
+  });
+});
+
+describe("tools used", () => {
+  it("lists each tool with its state and never an argument", () => {
+    const html = renderToStaticMarkup(<ChatToolActivity finished rows={[
+      { id: "1", tool: "open_application", title: "Open an app", input: "Inputs kept private", state: "completed", startedAt: 0, elapsedMs: 120 },
+      { id: "2", tool: "delete_file", title: "Delete a file", input: "Inputs kept private", state: "failed", startedAt: 0, elapsedMs: 40 },
+    ]} />);
+    expect(html).toContain("Open an app");
+    expect(html).toContain("Failed");
+    expect(html).toContain("1 completed");
+    expect(renderToStaticMarkup(<ChatToolActivity rows={[]} />)).toBe("");
   });
 });

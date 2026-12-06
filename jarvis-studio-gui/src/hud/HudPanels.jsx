@@ -2,6 +2,7 @@
    Power, Memory and the chat. The home screen's own widgets are in widgets.jsx. */
 
 import { useState, useEffect, useRef, useCallback, memo } from "react";
+import ChatToolActivity from "../components/ChatToolActivity";
 import ResponseRenderer from "../components/ResponseRenderer";
 import { Icon } from "./icons";
 import { ChipList, AddField } from "../components/controls";
@@ -673,8 +674,11 @@ const ChatMessage = memo(function ChatMessage({ m, pos = "start", runAction, onC
       <div className={`cmsg-bubble${m.streaming ? " cmsg-bubble--live" : ""}`}>
         {mine
           ? m.text
-          : <ResponseRenderer text={m.text} actions={m.actions} runAction={runAction} onPreview={onPreview}
-                              onOpenArtifact={onOpenArtifact} />}
+          : <>
+              <ChatToolActivity rows={m.toolActivity} finished={m.finalized === true} />
+              <ResponseRenderer text={m.text} actions={m.actions} runAction={runAction} onPreview={onPreview}
+                                onOpenArtifact={onOpenArtifact} />
+            </>}
       </div>
       {!mine && !m.streaming && m.text && onCopy && (
         <button type="button" className="cmsg-copy" onClick={() => onCopy(m.text)} aria-label="Copy reply" title="Copy reply">
@@ -898,7 +902,7 @@ export function ChatOverlay({ open, onClose, status, messages = [], onSend, onSt
             <ChatMessage key={m.id} m={m} pos={messages[i - 1]?.role === m.role ? "cont" : "start"}
                          runAction={runAction} onCopy={copy} onPreview={onPreview} onOpenArtifact={onOpenArtifact} />
           ))}
-          {status === "thinking" && (
+          {status === "thinking" && !messages.at(-1)?.streaming && (
             <div className={`cmsg cmsg--jarvis cmsg--${messages.at(-1)?.role === "jarvis" ? "cont" : "start"}`}>
               <div className="cmsg-typing" role="status">
                 <span className="cmsg-orb cmsg-orb--live" aria-hidden />Thinking<span className="cmsg-dots" aria-hidden><i /><i /><i /></span>

@@ -25,6 +25,22 @@ const AUX_EVENTS = {
   "control-overlay": new Set(["status", "screen", "control_state", "agent_task", "agent_step", "agent_shot", "agent_task_end"]),
 };
 
+// An approved action's result settles the row that was waiting for it (same type, oldest
+// first), with the state the result itself reports: the backend's tool_activity._state.
+export function settleApproved(rows, results) {
+  if (!rows?.length) return rows;
+  const out = rows.map((r) => ({ ...r }));
+  for (const res of results || []) {
+    const row = out.find((r) => r.state === "waiting_for_approval" && r.spec_type === res.type);
+    if (!row) continue;
+    row.state = res.status === "stopped" ? "stopped" : res.ok ? "completed"
+      : ["unverified", "partial"].includes(res.status) ? "unconfirmed" : "failed";
+    row.summary = String(res.message || "").slice(0, 200);
+    row.elapsedMs = Math.max(0, Date.now() - row.startedAt);
+  }
+  return out;
+}
+
 export function viewAcceptsEvent(view, event) {
   return !AUX_EVENTS[view] || AUX_EVENTS[view].has(event);
 }
@@ -263,13 +279,23 @@ export function useWebSocket(view = "main") {
               const next = [...prev];
               for (let i = next.length - 1; i >= 0; i--) {
                 if (next[i].role === "jarvis") {
-                  next[i] = { ...next[i], actions: [...(next[i].actions || []), ...msg.data] };
+                  next[i] = { ...next[i], actions: [...(next[i].actions || []), ...msg.data],
+                              toolActivity: settleApproved(next[i].toolActivity, msg.data) };
                   break;
                 }
               }
               return next;
             });
             break;
+          case "tool_activity": {
+            // The reply's "Tools used" rows (backend tool_activity.py): running, then final.
+            const { sid, rows } = msg.data || {};
+            if (sid == null || !Array.isArray(rows)) break;
+            setMessages(prev => prev.some(m => m.id === sid)
+              ? prev.map(m => (m.id === sid ? { ...m, toolActivity: rows } : m))
+              : [...prev, { role: "jarvis", text: "", actions: [], toolActivity: rows, streaming: true, finalized: false, id: sid }]);
+            break;
+          }
           case "warning":
             setWarnings(prev => [...prev, { text: msg.data, id: Date.now() + Math.random() }]);
             break;

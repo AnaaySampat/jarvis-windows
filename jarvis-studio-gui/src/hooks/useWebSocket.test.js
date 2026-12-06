@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agentTaskStatus, reduceSetupProgress, viewAcceptsEvent, boundAgentImages } from "./useWebSocket";
+import { agentTaskStatus, reduceSetupProgress, viewAcceptsEvent, boundAgentImages, settleApproved } from "./useWebSocket";
 
 describe("auxiliary view memory", () => {
   it("does not retain full chat, memory or telemetry in auxiliary windows", () => {
@@ -64,5 +64,19 @@ describe("reduceSetupProgress", () => {
     expect(reduceSetupProgress(prev, null)).toBe(prev);
     reduceSetupProgress(prev, { stage: "downloading", asset: "a" });
     expect(prev.order).toEqual([]);
+  });
+});
+
+describe("settleApproved", () => {
+  it("settles the waiting row of the approved type with what its result says", () => {
+    const rows = [
+      { id: "a", spec_type: "delete_file", state: "waiting_for_approval", startedAt: Date.now() },
+      { id: "b", spec_type: "open_app", state: "completed", startedAt: 0 },
+    ];
+    const out = settleApproved(rows, [{ type: "delete_file", ok: false, message: "Not found." }]);
+    expect(out.map((r) => r.state)).toEqual(["failed", "completed"]);
+    expect(out[0].summary).toBe("Not found.");
+    expect(rows[0].state).toBe("waiting_for_approval");   // not mutated
+    expect(settleApproved(undefined, [])).toBeUndefined();
   });
 });

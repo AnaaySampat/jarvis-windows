@@ -57,6 +57,7 @@ import storage
 import memory_store
 import routines
 import direct_commands
+import tool_activity
 import mcp_client
 import connectors
 import phone_link
@@ -3330,7 +3331,16 @@ async def _chat_turn(text: str, task_tier: str, agent: str = "chat",
             if leaky:
                 clean = _strip_reasoning(clean, quote_only=quote_only)
                 await emit("stream_delta", {"sid": sid, "text": clean})
+            # The chat's "Tools used" line: running now, then what each result says.
+            activity = tool_activity.rows(
+                [{**_c, "spec_type": str(_sp.get("type") or "")} for _c, _sp in zip(tool_sink, specs)],
+                time.time() * 1000)
+            if activity:
+                await emit("tool_activity", {"sid": sid, "rows": activity})
             results = await _in_context(run_specs, specs)
+            if activity:
+                await emit("tool_activity", {"sid": sid, "rows": tool_activity.finish(
+                    activity, results, time.time() * 1000)})
         else:
             clean, results = await _in_context(execute_actions, full_raw)
             if leaky:
