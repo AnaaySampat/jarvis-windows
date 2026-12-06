@@ -424,8 +424,8 @@ class PipelineTests(unittest.IsolatedAsyncioTestCase):
             with mock.patch.object(main, "get_agent_mode", lambda: False), \
                  mock.patch.object(main, "_agent_plan_for",
                                    side_effect=AssertionError("planned in simple mode")):
-                await main._pipeline_turn("open notepad", True, "")
-            self.assertEqual(streamed, ["open notepad"])
+                await main._pipeline_turn("write me a haiku", True, "")
+            self.assertEqual(streamed, ["write me a haiku"])
 
 
 if __name__ == "__main__":

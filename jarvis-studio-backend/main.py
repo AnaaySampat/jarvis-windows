@@ -56,6 +56,7 @@ import tv_operator
 import storage
 import memory_store
 import routines
+import direct_commands
 import mcp_client
 import connectors
 import phone_link
@@ -3106,6 +3107,10 @@ async def _pipeline_turn(text: str, emit_transcription: bool, task_tier: str,
     else:
         plan = await _agent_plan_for(text) if get_agent_mode() else None
     if plan is None:
+        # A clear command, or a chain of them, runs without a model (not from
+        # WhatsApp, whose turns ask before acting).
+        if _wa_chat is None and await _direct_turn(text):
+            return
         await _chat_turn(text, task_tier)
         return
     try:
@@ -3116,6 +3121,63 @@ async def _pipeline_turn(text: str, emit_transcription: bool, task_tier: str,
         await _report_pipeline_error(exc, text)
     finally:
         await emit("status", "idle")
+
+
+def _tv_paired() -> bool:
+    try:
+        from actions import tv
+        return bool(tv.configured())
+    except Exception:  # noqa: BLE001 — no TV module, no TV
+        return False
+
+
+def _last_reply() -> str:
+    """JARVIS's last reply in the conversation, before this turn."""
+    return next((m.get("content") or "" for m in reversed(get_history())
+                 if m.get("role") == "assistant" and isinstance(m.get("content"), str)), "")
+
+
+async def _direct_turn(text: str) -> bool:
+    """A request that is one complete command, or a chain of them (direct_commands),
+    run without a model: each step through the same run_specs as a model's call, in
+    order, and the reply in the results' own words. False when it isn't one, or a step
+    would need approval (the model path asks for it)."""
+    found = direct_commands.calls(text, tv=_tv_paired())
+    if not found:
+        return False
+    specs = [direct_commands.spec(name, args) for name, args in found]
+    if any(needs_permission(sp)[0] for sp in specs):
+        return False
+    print(f"[Direct] {found}", flush=True)
+    sid = f"{time.time()}"
+    results: "list[dict]" = []
+    not_run: list = []
+    try:
+        await emit("status", "thinking")
+        for i, sp in enumerate(specs):
+            if _interrupted():          # STOP between steps: say what never ran
+                not_run = found[i:]
+                break
+            results += await _in_context(run_specs, [sp])
+        for r in results:
+            print(f"[Action] {'✓' if r.get('ok') else '✗'} {r.get('type')} → "
+                  f"{r.get('message')}", flush=True)
+        reply = direct_commands.reply(results, not_run)
+        print(f"\n[Jarvis] {reply}\n", flush=True)
+        await emit("stream_start", {"sid": sid})
+        await emit("response_end", {"sid": sid, "text": reply, "actions": _shown(results)})
+        await _apply_action_side_effects(results)
+        remember_turn_outcome(text, reply)
+        if _tts is not None and not skills.is_muted() and not _interrupted():
+            await emit("status", "speaking")
+            await _tts.speak(reply)
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        await _report_pipeline_error(exc, text)
+    finally:
+        await emit("status", "idle")
+    return True
 
 
 async def _chat_turn(text: str, task_tier: str, agent: str = "chat",
@@ -3133,6 +3195,7 @@ async def _chat_turn(text: str, task_tier: str, agent: str = "chat",
     tts_queue: "asyncio.Queue" = asyncio.Queue()
     consumer: "asyncio.Task | None" = None
     all_observed: list[dict] = []
+    before = _last_reply()          # a question JARVIS asked makes the next words an answer
 
     async def _enqueue(sentence: str) -> None:
         nonlocal consumer, speaking
@@ -3220,6 +3283,12 @@ async def _chat_turn(text: str, task_tier: str, agent: str = "chat",
                 clean = _strip_reasoning(clean, quote_only=quote_only)   # recover reply
                 await emit("stream_delta", {"sid": sid, "text": clean})
         results = await _resolve_consultations(_autopilot_fallbacks(results, text))
+        # The model answered these words with one command that worked: note them,
+        # and after the same answer twice they run without a model (direct_commands).
+        if (agent == "chat" and _wa_chat is None and len(tool_sink) == 1
+                and len(results) == 1 and results[0].get("ok") is True):
+            direct_commands.learn_from(text, str(tool_sink[0].get("name") or ""),
+                                       tool_sink[0].get("args") or {}, before)
         immediate = [r for r in results if not r.get("needs_permission")
                      and not r.get("needs_vision") and not r.get("needs_image_gen")
                      and not r.get("needs_autopilot") and not r.get("needs_web_search")
@@ -4379,6 +4448,10 @@ async def _emit_memory() -> None:
         "playbooks": [pb(p) for p in playbooks.all_playbooks()],
         "learned": [pb(p) for p in playbooks.learned()],
         "routines": [{**r, "ts": _id_ts(r["id"])} for r in routines.items()],
+        # Words the model answered with one command, twice the same way, now run
+        # without it (direct_commands); "confirmed" ones are live.
+        "phrasings": [{**p, "confirmed": p["seen"] >= direct_commands.CONFIRMATIONS}
+                      for p in direct_commands.phrasings()],
         "conversations": memory_store.list_conversations(),
         "current": len(get_history()),
         "now": time.time(),            # timeline right edge (render stays pure)
@@ -4518,6 +4591,8 @@ async def handle_memory_forget(data) -> None:
         await _emit_conversations()
     elif kind == "routine" and iid:
         routines.remove_routine(iid)        # exact id
+    elif kind == "phrasing" and iid:
+        direct_commands.forget(iid)         # the phrase itself is the id
     await _emit_memory()
 
 

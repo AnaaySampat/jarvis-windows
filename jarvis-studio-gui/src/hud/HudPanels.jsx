@@ -296,12 +296,24 @@ const MEM_KINDS = [
     note: "Recipes JARVIS follows when you say one of their phrases." },
   { key: "learned", kind: "learned", label: "Learned routines", color: "var(--amber)",
     note: "Steps saved from tasks JARVIS finished on its own, reused as a head start next time." },
+  { key: "phrasings", kind: "phrasing", label: "Learned phrasings", color: "#ffb37a",
+    note: "Words the AI answered with one command, twice the same way. They now run at once, without the AI. Forget one and the AI answers it again." },
   { key: "conversations", kind: "conversation", label: "Saved chats", color: "#8fa9bd",
     note: "Past conversations. Open one to pick up where you left off." },
 ];
 
+// What a learned phrasing runs, in words.
+const phrasingDoes = (p) => {
+  const a = p.args || {};
+  if (p.name === "set_volume") return "set the volume to the level you say";
+  if (p.name === "open_application") return `open ${a.name}`;
+  if (p.name === "get_time") return "tell the time";
+  if (p.name === "get_day") return "tell the date";
+  return String(a.command || p.name).replace(/_/g, " ");
+};
+
 const memTitle = (key, x) =>
-  key === "facts" ? x.text : key === "conversations" ? x.title
+  key === "facts" ? x.text : key === "conversations" ? x.title : key === "phrasings" ? x.said
     : key === "learned" ? (x.triggers?.[0] || x.name) : x.name;
 
 // Everything a memory says, for the search box.
@@ -371,6 +383,7 @@ export function MemoryOverlay({ open, onClose, memory, onRemember, onForget, onO
     routines: m.routines || [],
     playbooks: m.playbooks || [],
     learned: [...(m.learned || [])].reverse(),
+    phrasings: (m.phrasings || []).map((p) => ({ ...p, id: p.phrase, ts: p.at })),
     conversations: m.conversations || [],
   };
 
@@ -515,6 +528,7 @@ export function MemoryOverlay({ open, onClose, memory, onRemember, onForget, onO
                   routines: "No routines. Add one above, or say “make a routine called…”.",
                   playbooks: "No playbooks. Teach one by saying “learn a playbook called…”.",
                   learned: "Nothing learned yet. Routines appear here after JARVIS completes a multi-step task.",
+                  phrasings: "None yet. When the AI answers the same words with the same command twice, they appear here.",
                   conversations: "No saved chats. Starting a new chat saves the current one here.",
                 }[tab]}
               </p>
@@ -587,6 +601,16 @@ export function MemoryOverlay({ open, onClose, memory, onRemember, onForget, onO
                   </li>
                 );
               })}
+
+              {tab === "phrasings" && list.map((p) => (
+                <li key={p.id} {...row(p.id)}>
+                  <div className="memx-row">
+                    <span className="memx-text">“{p.said}” → {phrasingDoes(p)}</span>
+                    <span className="memx-meta">{p.confirmed ? "Runs without the AI" : "Seen once"} · {memDate(p.ts)}</span>
+                    {forgetBtn("phrasing", p.id)}
+                  </div>
+                </li>
+              ))}
 
               {tab === "conversations" && list.map((c) => (
                 <li key={c.id} {...row(c.id)}>
