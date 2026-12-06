@@ -12,6 +12,7 @@ import "./hud.css";
 import "./home.css";
 import Orb from "./Orb";
 import Reactor, { Waveform } from "./Reactor";
+import Depth from "./Depth";
 import "./ironman.css";
 import "./responsive.css";
 import { plainPreview as plain } from "../utils/markdown";
@@ -115,6 +116,7 @@ export function JarvisHUD({
   agentMode = false,            // agent mode (agents.py): the Agents switch and the agent row
   activeAgent = "auto",         // the agent picked on the row ("auto" = the coordinator)
   onToggleAgents,
+  covered = false,              // Settings or setup is over the home: the WebGL views stop drawing
   onPickAgent,
   telemetry,
   weather,
@@ -170,7 +172,7 @@ export function JarvisHUD({
   const sc = screen || {};
   const vis = sc.panels || {};
   const order = sc.order || { left: ["system", "power", "agenda"], right: ["weather", "network", "terminal"] };
-  const background = sc.background || "grid";
+  const background = sc.background || "3d";
   const visible = useWindowVisibility();
   const density = sc.density || "normal";
   const hudCards = sc.cards === "hud";
@@ -189,6 +191,9 @@ export function JarvisHUD({
 
   // "/" puts the cursor in the ask box (when nothing is open over the home screen).
   const overlayOpen = chatOpen || skillsOpen || capsOpen || powerOpen || memoryOpen || artifactsOpen;
+  // The WebGL views (Depth, the Orb) stop drawing when nothing shows them. useWindowVisibility,
+  // not document.hidden: WebView2 can stay "visible" after the window hides to the tray.
+  const stillGL = !visible || covered || overlayOpen;
   useEffect(() => {
     const onKey = (e) => {
       if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || overlayOpen) return;
@@ -243,7 +248,9 @@ export function JarvisHUD({
   return (
     <div data-status={shownStatus} className={`hud home home--bg-${background} home--${density} home--font-${sc.font || "clean"} home--cards-${sc.cards || "clean"}`}
          style={lookStyle}>
-      <div className="home-bg" aria-hidden="true" />
+      <div className="home-bg" aria-hidden="true">
+        {background === "3d" && <Depth status={shownStatus} rgb={c.rgb} paused={stillGL} />}
+      </div>
       {hudCards && <div className="im-frame" aria-hidden="true" />}
 
       <header className="home-top">
@@ -273,7 +280,7 @@ export function JarvisHUD({
 
         <section className="home-hero" aria-label="JARVIS">
           <HeroClock active={visible} />
-          <Core active={visible} status={shownStatus} rgb={c.rgb} onClick={busy ? onStop : onListen}
+          <Core active={visible} paused={stillGL} status={shownStatus} rgb={c.rgb} onClick={busy ? onStop : onListen}
                 label={busy ? "Stop" : "Talk to JARVIS"} />
           <div className="hero-status" role="status">
             {hudCards && <Waveform status={shownStatus} />}

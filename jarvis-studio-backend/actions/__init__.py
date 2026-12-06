@@ -396,7 +396,7 @@ def _hex_to_rgb(h: str) -> list:
     return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
 
 
-_SCREEN_BACKGROUNDS = ("grid", "solid", "aurora", "minimal")
+_SCREEN_BACKGROUNDS = ("grid", "solid", "aurora", "minimal", "3d")
 _ALL_PANELS = ("system", "power", "agenda", "weather", "network", "terminal")
 
 
@@ -500,7 +500,7 @@ def _combined_screen_patch(spec: dict, val: str) -> "Tuple[dict | None, str]":
             said.append("updated the panels")
     if not patch:
         return None, ("I'm not sure how to change that, sir — try a colour, a "
-                      "background (grid/solid/aurora/minimal), density, or a panel.")
+                      "background (grid/solid/aurora/minimal/3d), density, or a panel.")
     return patch, ("Done, sir — " + ", ".join(said) + ".")
 
 
@@ -522,7 +522,7 @@ def _screen_patch(do: str, spec: dict) -> "Tuple[dict | None, str]":
     if do in ("set_background", "background", "bg", "set_bg", "wallpaper"):
         opt = _match_background(val) or _match_background(spec.get("background"))
         if not opt:
-            return None, "Background options are grid, solid, aurora, or minimal, sir."
+            return None, "Background options are grid, solid, aurora, minimal, or 3D, sir."
         return {"background": opt}, f"Background set to {opt}, sir."
 
     if do in ("set_density", "density", "compact", "spacious"):

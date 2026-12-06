@@ -41,6 +41,7 @@ const BACKGROUNDS = [
   { id: "solid", label: "Glow" },
   { id: "aurora", label: "Aurora" },
   { id: "minimal", label: "Minimal" },
+  { id: "3d", label: "3D" },
 ];
 const DENSITIES = [
   { id: "normal", label: "Comfortable" },
@@ -112,7 +113,7 @@ export default function Customize({ screen, onClose, onPatch }) {
   const panels = s.panels || {};
   const order = s.order || { left: ["system", "power", "agenda"], right: ["weather", "network", "terminal"] };
   const accent = (s.accent || "#00e5ff").toLowerCase();
-  const background = s.background || "grid";
+  const background = s.background || "3d";
   const saved = s.presets || [];
   const [drop, dropZone] = useCardDrop(order, (o) => onPatch({ order: o }));
   const isOn = (look) => Object.keys(look).every((k) => k === "name" || k === "rgb" || s[k] === look[k]);

@@ -49,7 +49,12 @@ class ScreenLookTest(unittest.TestCase):
         scr = gb.set_screen({"accent": "red;}body{x", "font": "comic", "corners": 999, "glow": "nan",
                              "background": "stars", "image": 'data:image/png;base64,AA"),url(x'})
         self.assertEqual((scr["accent"], scr["font"], scr["corners"], scr["glow"], scr["background"], scr["image"]),
-                         ("#00e5ff", "clean", 24, 40, "grid", ""))
+                         ("#00e5ff", "clean", 24, 40, "3d", ""))
+
+    def test_the_3d_background_is_kept_and_can_be_asked_for(self):
+        self.assertEqual(gb.set_screen({"background": "3d"})["background"], "3d")
+        self.assertEqual(gb.set_screen({"background": "grid"})["background"], "grid")
+        self.assertEqual(_screen_patch("set_background", {"value": "3D"})[0], {"background": "3d"})
 
     def test_one_colour_gets_a_lighter_second(self):
         scr = gb.set_screen({"accent": "#00FF00"})

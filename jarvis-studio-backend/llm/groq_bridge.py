@@ -560,7 +560,7 @@ LOOK_KEYS = ("accent", "accent2", "background", "image", "font", "corners", "glo
 # restart. `panels` is a visibility map; `order` is the per-rail arrangement.
 DEFAULT_SCREEN = {
     "accent": "#00e5ff", "accent2": "#6fe9ff", "rgb": [0, 229, 255],
-    "background": "grid", "image": "", "density": "normal",
+    "background": "3d", "image": "", "density": "normal",
     **SCREEN_PRESETS["modern"],
     "panels": {"system": True, "power": True, "agenda": True,
                "weather": True, "network": True, "terminal": True},
@@ -842,7 +842,7 @@ def get_screen() -> dict:
     return merged
 
 
-_LOOK_CHOICES = {"background": ("grid", "solid", "aurora", "minimal", "image"),
+_LOOK_CHOICES = {"background": ("grid", "solid", "aurora", "minimal", "3d", "image"),
                  "font": ("clean", "hud"), "cards": ("clean", "hud"),
                  "core": ("orb", "reactor"), "gauges": ("bars", "rings")}
 _LOOK_RANGES = {"corners": (0, 24), "glow": (0, 100)}

@@ -361,7 +361,7 @@ def function_declarations(places_ok: "bool | None" = None,
                              "show_panel", "hide_panel", "show_all", "hide_all",
                              "toggle_panel", "move_panel", "reset"]),
              "value": _str("The new value: a colour (cyan/amber/red/green/purple/…/hex) "
-                           "for set_theme; grid/solid/aurora/minimal for set_background; "
+                           "for set_theme; grid/solid/aurora/minimal/3d for set_background; "
                            "normal/compact for set_density; ironman (the heads-up display "
                            "with the arc reactor) or modern for set_style; a saved theme's "
                            "name for apply_preset."),
@@ -376,7 +376,7 @@ def function_declarations(places_ok: "bool | None" = None,
              "cards": _str("design: clean cards, or hud (tinted, corner brackets, scanlines).", ["clean", "hud"]),
              "core": _str("design: the centrepiece, an orb or the arc reactor with the helmet.", ["orb", "reactor"]),
              "gauges": _str("design: system gauges as bars or rings.", ["bars", "rings"]),
-             "background": _str("design: the backdrop.", ["grid", "solid", "aurora", "minimal"]),
+             "background": _str("design: the backdrop.", ["grid", "solid", "aurora", "minimal", "3d"]),
              "save_as": _str("design: a short name to save the theme under.")},
             ["action"]),
         _fn("browser_task",

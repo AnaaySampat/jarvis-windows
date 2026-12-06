@@ -560,6 +560,7 @@ export default function App() {
           agentMode={!!sysInfo.agent_mode}
           activeAgent={sysInfo.active_agent || "auto"}
           onToggleAgents={toggleAgentMode}
+          covered={showSettings || (isConnected && sysInfo.needs_setup && !exploring)}
           onPickAgent={pickAgent}
           screen={screen}
           onArrange={(order) => sendScreen({ order })}
