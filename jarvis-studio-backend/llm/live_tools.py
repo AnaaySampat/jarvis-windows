@@ -334,7 +334,9 @@ def function_declarations(places_ok: "bool | None" = None,
         _fn("set_reminder",
             "Set a one-off reminder or timer that alerts the user at a time. Use for "
             "'remind me in 10 minutes', 'set a timer for 5 minutes', 'remind me at 3pm'.",
-            {"when": _str("When to fire, e.g. 'in 10 minutes', '5 minutes', 'at 3pm'."),
+            {"when": _str("When to fire, in the user's words with the day they named, e.g. "
+                               "'in 10 minutes', 'at 3pm', 'tomorrow at 9am', "
+                               "'on Friday at half past 6pm'."),
              "text": _str("What to remind about (optional for a plain timer).")},
             ["when"]),
         _fn("manage_playbook",
