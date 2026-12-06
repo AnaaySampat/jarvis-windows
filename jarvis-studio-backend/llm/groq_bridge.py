@@ -1430,10 +1430,13 @@ def route_wait_s(model: str = "") -> float:
 
 
 async def _walk_routes(text: str = "", pinned: str = "", task_tier: str = "",
-                       skip: "set[str] | None" = None, slow_last: bool = False):
+                       skip: "set[str] | None" = None, slow_last: bool = False,
+                       prompt_chars: int = 0):
     """Yield routes to try, best first, skipping models in ``skip`` (the caller adds
     a model whose failure was model-level). ``slow_last`` puts models slow to start
-    a chat reply lately behind the rest (fast_first).
+    a chat reply lately behind the rest (fast_first). ``prompt_chars`` (the call's
+    size) puts routes whose provider said this minute's tokens can't fit it after
+    the rest (quota.tokens_first).
 
     A per-minute limit benches its route for seconds, so when every route is out
     only BRIEFLY the right answer is one short wait — not "I've used up the free
@@ -1444,7 +1447,8 @@ async def _walk_routes(text: str = "", pinned: str = "", task_tier: str = "",
     for attempt in range(2):
         routes = usable_routes(text, pinned, task_tier)
         # Chat only: the autopilot orders its lanes by its own latency (quota).
-        for route in (fast_first(routes) if slow_last else routes):
+        routes = fast_first(routes) if slow_last else routes
+        for route in (quota.tokens_first(routes, prompt_chars) if prompt_chars else routes):
             if route.model not in skip:
                 yield route
         if attempt:
@@ -1489,11 +1493,21 @@ def fast_first(routes: "list[quota.Route]", now: "float | None" = None) -> "list
     return sorted(routes, key=lambda r: _slow_lately(r, now))
 
 
+def _chars(obj) -> int:
+    """A request part's size in characters, for quota.tokens_first."""
+    try:
+        return len(json.dumps(obj, ensure_ascii=False))
+    except (TypeError, ValueError):
+        return len(str(obj))
+
+
 def _bench_route(route: "quota.Route", status: int = 0, message: str = "",
                  retry_after: "float | None" = None) -> bool:
     """Take a failed route out of rotation. Returns True when the failure is
-    MODEL-level (404) — every key would fail this model identically, so the caller
-    skips its siblings instead of burning one attempt per key on a dead model."""
+    MODEL-level — every key would fail this model identically, so the caller skips
+    its siblings instead of burning one attempt per key: a 404 (dead model), and a
+    5xx or a failed connection ("overloaded" is the model's, not the key's; the
+    phone once asked a 503'd Gemini model again on its other key)."""
     quota.learn_limit(route, message)
 
     # Google names the replacement in a retired model's 404. Record it so the
@@ -1518,7 +1532,7 @@ def _bench_route(route: "quota.Route", status: int = 0, message: str = "",
 
     print(f"[Route] {route.provider}/{route.model}#{route.key_index} benched "
           f"{quota.format_eta(held)} (HTTP {status or '—'})", flush=True)
-    return status == 404
+    return status == 404 or status >= 500 or (not status and not is_quota)
 
 
 def _exhausted(text: str = "") -> str:
@@ -2670,7 +2684,7 @@ async def quick_completion(system: str, user: str, model: str = "",
     skip_models: "set[str]" = set()
     pinned = (model, *fallbacks) if fallbacks else model
     async for route in _walk_routes(user, pinned=pinned, task_tier=task_tier,
-                                    skip=skip_models):
+                                    skip=skip_models, prompt_chars=_chars(msgs)):
         # Groq text models reject inline image content (HTTP 400 "content must be
         # a string"). Flatten so a vision-first operator step DEGRADES to the DOM
         # listing rather than dying — it can still act on the numbered elements.
@@ -2721,7 +2735,8 @@ async def send_prompt(text: str, task_tier: str = "") -> str:
     # _exhausted — the ONLY path that mentions a rate limit, with a real time.
     full_response = ""
     skip_models: "set[str]" = set()
-    async for route in _walk_routes(text, task_tier=task_tier, skip=skip_models):
+    async for route in _walk_routes(text, task_tier=task_tier, skip=skip_models,
+                                    prompt_chars=_chars(messages)):
         try:
             full_response = await _complete(
                 route, messages, max_tokens, temperature,
@@ -3296,8 +3311,11 @@ async def _stream_prompt(text: str, record_history: bool = True, slim: bool = Fa
     full = ""
     skip_models: "set[str]" = set()
     rejected = ""        # the last model-level 400, if that's why nothing answered
+    # The palette rides along on most turns and counts against a token window too.
+    size = _chars(messages) + (_chars(live_tools.turn_declarations())
+                               if tool_sink is not None else 0)
     async for route in _walk_routes(text, task_tier=task_tier, skip=skip_models,
-                                    slow_last=True):
+                                    slow_last=True, prompt_chars=size):
         # Attach the tool palette on every turn that ISN'T a trivial greeting. We
         # do NOT gate this on the narrow action-keyword heuristic: the native
         # persona always tells the model to "call the matching function", so if a

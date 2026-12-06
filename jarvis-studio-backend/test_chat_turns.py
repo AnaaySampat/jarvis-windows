@@ -82,7 +82,8 @@ class PipelineTests(unittest.IsolatedAsyncioTestCase):
                 tool_sink.extend(step)
             return
 
-        async def fake_walk(text="", pinned="", task_tier="", skip=None, slow_last=False):
+        async def fake_walk(text="", pinned="", task_tier="", skip=None, slow_last=False,
+                            prompt_chars=0):
             yield quota.Route("gemini", "gemini-3.5-flash", 0)
 
         async def fake_emit(event, data=None, **kw):
@@ -259,7 +260,8 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
                   quota.Route("groq", "good", 0)]
         tried, benched = [], []
 
-        async def fake_walk(text="", pinned="", task_tier="", skip=None, slow_last=False):
+        async def fake_walk(text="", pinned="", task_tier="", skip=None, slow_last=False,
+                            prompt_chars=0):
             for r in routes:
                 if r.model not in skip:
                     yield r

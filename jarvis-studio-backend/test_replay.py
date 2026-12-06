@@ -38,7 +38,8 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
                 tool_sink.extend({"id": f"c{len(palettes)}_{i}", **c} for i, c in enumerate(step))
             return
 
-        async def fake_walk(text="", pinned="", task_tier="", skip=None, slow_last=False):
+        async def fake_walk(text="", pinned="", task_tier="", skip=None, slow_last=False,
+                            prompt_chars=0):
             yield quota.Route("gemini", "gemini-3.5-flash", 0)
 
         async def fake_emit(event, data=None, **kw):

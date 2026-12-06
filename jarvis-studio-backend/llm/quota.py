@@ -54,6 +54,12 @@ _COOLDOWN_LADDER = (2 * MINUTE, 10 * MINUTE, HOUR, DAY)
 # local Ollama generations would escalate a perfectly healthy route to a day.
 # Short, because the common case is Gemini's 503 "high demand", which passes in seconds.
 _TRANSIENT_COOLDOWN = 20.0
+# ...but a route that KEEPS timing out is not "briefly busy": the phone saw a Gemma
+# route time out at 30s, come back in 20s and cost the next turn another 30s.
+# Repeats within _SLOW_WINDOW climb this short ladder instead — capped at 10 minutes,
+# never the day ladder, and any success resets it. Ported from the phone.
+_TRANSIENT_LADDER = (_TRANSIENT_COOLDOWN, 2 * MINUTE, 10 * MINUTE)
+_SLOW_WINDOW = 30 * MINUTE
 
 # A PER-MINUTE ceiling (TPM/RPM) clears within its minute. Bench for exactly what
 # the provider asked, clamped to this range, and never climb the day ladder for it:
@@ -71,6 +77,13 @@ _LOCAL_COOLDOWN = 5.0
 _cooldowns: "dict[Route, float]" = {}       # route -> expiry (epoch seconds)
 _hits: "dict[Route, list[float]]" = {}      # route -> recent bench timestamps
 _headers: "dict[Route, tuple[float, float]]" = {}   # route -> (remaining, reset_at)
+# Route -> recent transient failures (the short ladder's memory). Memory only.
+_slow: "dict[Route, list[float]]" = {}
+# Route -> (tokens left in the per-minute token window, reset_at). Kept apart from
+# _headers: requests and tokens are different units, so the tightest of the two is
+# nearly always a day's ~1,000 requests and says nothing about whether a prompt
+# fits a minute's few thousand tokens. Memory only, like _headers.
+_tokens: "dict[Route, tuple[float, float]]" = {}
 _learned: "dict[tuple[str, str], dict]" = {}        # (provider, model) -> {kind: limit}
 _remaps: "dict[str, str]" = {}                      # retired model id -> replacement
 # Seconds per call, per model (an EWMA). Kept with the benches so a model that was
@@ -242,13 +255,45 @@ def note_response(route: Route, status: int, headers) -> None:
 
     if remaining is not None:
         _headers[route] = (remaining, _now() + (reset or 0.0))
+    tokens = _num(get("x-ratelimit-remaining-tokens"))
+    if tokens is not None:
+        _tokens[route] = (tokens, _now() + (_num(get("x-ratelimit-reset-tokens")) or 0.0))
 
     retry_after = _num(get("retry-after"))
     if status == 429 and retry_after:
         # A 429 always benches via bench(); this just makes sure the header path
         # agrees with it rather than leaving a stale 'plenty remaining' reading.
         _headers[route] = (0.0, _now() + retry_after)
+        _tokens.pop(route, None)        # the bench decides that route now
         _dirty = True
+
+
+# Rough characters per token (English and JSON), and room left for the reply, which
+# a token window counts too.
+_CHARS_PER_TOKEN = 4.0
+_REPLY_TOKENS = 512
+
+
+def tokens_needed(prompt_chars: int) -> int:
+    """Roughly what a chat call of ``prompt_chars`` takes from a per-minute token
+    window. It only orders routes (tokens_first), never rules one out, so a rough
+    figure costs little when it's off."""
+    return -(-max(0, prompt_chars) // int(_CHARS_PER_TOKEN)) + _REPLY_TOKENS
+
+
+def tokens_first(routes: "list[Route]", prompt_chars: int) -> "list[Route]":
+    """``routes`` with any whose provider said, this window, that it has fewer tokens
+    left than the call needs moved after the rest (which keep their order). None is
+    dropped: the estimate is rough, and a route that waits its turn still answers
+    when the others can't. Groq's per-minute token cap is the case: a round after a
+    tool result used to go to a route its own last reply said was out, and spend a
+    429 finding out. Ported from the phone."""
+    now, need = _now(), tokens_needed(prompt_chars)
+
+    def short(route: Route) -> bool:
+        seen = _tokens.get(route)
+        return bool(seen) and now < seen[1] and seen[0] < need
+    return sorted(routes, key=short)
 
 
 # ── Learned limits ───────────────────────────────────────────────────────────
@@ -420,7 +465,10 @@ def bench(route: Route, retry_after: "float | None" = None,
     elif route.provider == "ollama":
         duration = _LOCAL_COOLDOWN
     elif not quota_signal:
-        duration = _TRANSIENT_COOLDOWN
+        recent = [t for t in _slow.get(route, []) if t > now - _SLOW_WINDOW]
+        recent.append(now)
+        _slow[route] = recent
+        duration = _TRANSIENT_LADDER[min(len(recent), len(_TRANSIENT_LADDER)) - 1]
     else:
         recent = [t for t in _hits.get(route, []) if t > now - DAY]
         recent.append(now)
@@ -432,6 +480,7 @@ def bench(route: Route, retry_after: "float | None" = None,
 
     _cooldowns[route] = now + duration
     _headers.pop(route, None)
+    _tokens.pop(route, None)
     _dirty = True
     save()
     return duration
@@ -446,6 +495,7 @@ def on_success(route: Route) -> None:
     # failure instead of restarting at two minutes.
     had_cooldown = _cooldowns.pop(route, None) is not None
     had_hits = _hits.pop(route, None) is not None
+    _slow.pop(route, None)
     # Header observations deliberately survive. note_response runs just before this
     # on every 200, and a success that reports 0 tokens remaining is precisely the
     # signal we want to keep — clearing it here would throw away the pre-flight
@@ -552,6 +602,8 @@ def clear() -> None:
     _cooldowns.clear()
     _hits.clear()
     _headers.clear()
+    _slow.clear()
+    _tokens.clear()
     _dirty = True
     save(force=True)
 
@@ -562,6 +614,8 @@ def reset() -> None:
     _cooldowns.clear()
     _hits.clear()
     _headers.clear()
+    _slow.clear()
+    _tokens.clear()
     _learned.clear()
     _remaps.clear()
     _latency.clear()

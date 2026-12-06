@@ -56,13 +56,55 @@ def test_success_resets_the_ladder():
     assert quota.bench(R) == 2 * quota.MINUTE, "ladder must restart after a success"
 
 
-def test_transient_failure_never_escalates():
-    """A timeout says nothing about quota. Without this gate two slow local
-    generations would quarantine a perfectly healthy route for a day."""
+def test_transient_failure_climbs_a_short_ladder_only():
+    """A timeout says nothing about quota, so it never climbs the day ladder (two
+    slow local generations would quarantine a healthy route for a day). A route that
+    KEEPS timing out climbs 20s -> 2m -> 10m instead, and a success starts it over."""
     quota.reset()
-    for _ in range(5):
-        held = quota.bench(R, quota_signal=False)
-        assert held == quota._TRANSIENT_COOLDOWN, held
+    held = [quota.bench(R, quota_signal=False) for _ in range(5)]
+    assert held == [20.0, 2 * quota.MINUTE, 10 * quota.MINUTE, 10 * quota.MINUTE,
+                    10 * quota.MINUTE], held
+    quota.on_success(R)
+    assert quota.bench(R, quota_signal=False) == 20.0
+    assert quota.bench(R) == 2 * quota.MINUTE, "the quota ladder is a separate count"
+
+
+def test_transient_repeats_outside_the_window_start_over():
+    quota.reset()
+    real = quota._now
+    try:
+        quota._now = lambda: 1000.0
+        quota.bench(R, quota_signal=False)
+        assert quota.bench(R, quota_signal=False) == 2 * quota.MINUTE
+        quota._now = lambda: 1000.0 + quota._SLOW_WINDOW + 1
+        assert quota.bench(R, quota_signal=False) == 20.0
+    finally:
+        quota._now = real
+
+
+def test_a_route_short_of_tokens_this_minute_is_asked_last():
+    quota.reset()
+    R3 = quota.Route("groq", "openai/gpt-oss-120b", 2)
+    # ~20k chars: 5,000 tokens plus the reply's 512.
+    assert quota.tokens_needed(20_000) == 5512
+    # R said 1,200 tokens are left this minute, with a day's 900 requests (the
+    # tighter number, which used to hide the token figure).
+    quota.note_response(R, 200, FakeHeaders({
+        "x-ratelimit-remaining-requests": "900", "x-ratelimit-reset-requests": "2h",
+        "x-ratelimit-remaining-tokens": "1200", "x-ratelimit-reset-tokens": "12s"}))
+    quota.note_response(R2, 200, FakeHeaders({
+        "x-ratelimit-remaining-tokens": "9000", "x-ratelimit-reset-tokens": "40s"}))
+    assert quota.tokens_first([R, R2, R3], 20_000) == [R2, R3, R]
+    assert quota.usable(R), "asked last, not ruled out"
+    assert quota.tokens_first([R, R2, R3], 1_000) == [R, R2, R3], "a small prompt fits"
+    real = quota._now
+    try:
+        quota._now = lambda: real() + 13
+        assert quota.tokens_first([R, R2, R3], 20_000) == [R, R2, R3], "window reset"
+    finally:
+        quota._now = real
+    quota.bench(R)
+    assert R not in quota._tokens, "a bench decides that route now"
 
 
 def test_retry_after_is_a_floor_not_a_ceiling():

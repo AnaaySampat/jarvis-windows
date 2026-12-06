@@ -131,12 +131,34 @@ def test_model_level_404_skips_sibling_keys():
     assert tried_gone == ["key-A"], tried_gone
 
 
-def test_timeout_does_not_escalate_the_ladder():
+def test_timeout_never_climbs_the_day_ladder():
     setup(["key-A"])
     route = quota.Route("groq", "openai/gpt-oss-120b", 0)
-    for _ in range(4):
+    for _ in range(6):
         gb._bench_route(route, 0, "ReadTimeout: ")
-    assert quota.cooldown_remaining(route) <= 90, quota.cooldown_remaining(route)
+    assert quota.cooldown_remaining(route) <= 10 * quota.MINUTE,         quota.cooldown_remaining(route)
+
+
+def test_overloaded_model_skips_sibling_keys():
+    """"Overloaded" is the model's, not the key's: a 503 costs one attempt, not one
+    per key (the phone asked a 503'd Gemini model again on its other key)."""
+    setup(["key-A", "key-B", "key-C"])
+    run(lambda m, k: FakeResp(503, {}, "high demand")
+        if m == "openai/gpt-oss-120b" else OK_BODY)
+    tried = [k for m, k in calls if m == "openai/gpt-oss-120b"]
+    assert tried == ["key-A"], tried
+    assert quota.usable(quota.Route("groq", "openai/gpt-oss-120b", 1)),         "only the route that failed is benched"
+
+
+def test_a_key_short_of_tokens_is_asked_after_the_others():
+    """A 200 that said 300 tokens are left this minute: the next, bigger prompt goes
+    to the other key first instead of spending a 429 finding out."""
+    setup(["key-A", "key-B"])
+    run(lambda m, k: FakeResp(200, {"x-ratelimit-remaining-tokens": "300",
+                                    "x-ratelimit-reset-tokens": "40s"}, OK_BODY))
+    assert keys_tried() == ["key-A"]
+    run(lambda m, k: OK_BODY)
+    assert keys_tried() == ["key-B"], calls
 
 
 def test_ladder_covers_models_and_keys():
