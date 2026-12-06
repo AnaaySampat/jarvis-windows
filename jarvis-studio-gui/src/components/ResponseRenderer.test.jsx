@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import ResponseRenderer from "./ResponseRenderer";
+import { ArtifactsOverlay } from "../hud/ArtifactsOverlay";
 
 describe("ResponseRenderer text", () => {
   it("draws **bold** and a pipe table instead of raw punctuation", () => {
@@ -36,5 +37,33 @@ describe("ResponseRenderer text", () => {
   it("shows TeX as written until KaTeX has loaded", () => {
     const html = renderToStaticMarkup(<ResponseRenderer text="So $x^2$ grows." />);
     expect(html).toContain('<code class="math-raw">$x^2$</code>');
+  });
+});
+
+describe("artifacts", () => {
+  const made = { type: "artifact", ok: true, message: "Made the document \"Notes\" (artifact ab12).",
+    artifact: { id: "ab12", title: "Notes", kind: "doc" } };
+
+  it("gives a made artifact an Open button, only when the chat can open one", () => {
+    const html = renderToStaticMarkup(<ResponseRenderer text="" actions={[made]} onOpenArtifact={() => {}} />);
+    expect(html).toContain('class="action-artifact-kind">Document</span>');
+    expect(html).toContain('class="action-artifact-title">Notes</span>');
+    expect(renderToStaticMarkup(<ResponseRenderer text="" actions={[made]} />)).not.toContain("action-artifact");
+    expect(renderToStaticMarkup(<ResponseRenderer text="" actions={[{ ...made, ok: false }]} onOpenArtifact={() => {}} />))
+      .not.toContain("action-artifact");
+  });
+
+  it("shows a document as a document and a page as code to run", () => {
+    const view = (a) => renderToStaticMarkup(
+      <ArtifactsOverlay open items={[a]} artifact={a} onCmd={() => {}} onClose={() => {}} onPreview={() => {}} />);
+    const doc = view({ id: "ab12", title: "Notes", kind: "doc", content: "# Cells\n\n- one", versions: [{ title: "Notes" }] });
+    expect(doc).toContain("Save as PDF");
+    expect(doc).toContain("<h1>Cells</h1>");
+    expect(doc).toContain("1 earlier");
+    expect(doc).not.toContain("Run in browser");
+    const page = view({ id: "cd34", title: "Quiz", kind: "page", content: "<p>hi</p>", versions: [] });
+    expect(page).toContain("Run in browser");
+    expect(page).toContain("&lt;p&gt;");
+    expect(page).not.toContain("earlier");
   });
 });

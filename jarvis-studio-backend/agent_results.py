@@ -18,6 +18,8 @@ def read_only_spec(spec: dict) -> bool:
     kind = str(spec.get("type") or "").lower()
     if kind in {"schedule", "agenda"}:
         return spec.get("do", spec.get("action", "get")) in {"get", "list", "show", "read"}
+    if kind == "edit_artifact":
+        return spec.get("do") == "read"
     return kind in {"read_agent_result", "load_tools", "read_skill", "list_dir", "list_directory",
                     "read_file", "read_pdf", "time", "day", "web_search", "weather", "news"}
 

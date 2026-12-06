@@ -22,6 +22,7 @@ import {
 } from "./widgets";
 import { SkillsOverlay, CapabilitiesOverlay, PowerOverlay, ChatOverlay, MemoryOverlay,
   AgentRow } from "./HudPanels";
+import { ArtifactsOverlay } from "./ArtifactsOverlay";
 import { agentPick } from "./agents";
 import { SOURCE_LABEL } from "../utils/taskSource";
 import { useWindowVisibility } from "../hooks/useWindowVisibility";
@@ -133,6 +134,7 @@ export function JarvisHUD({
   capsOpen, setCapsOpen,
   powerOpen, setPowerOpen,
   memoryOpen, setMemoryOpen,
+  artifactsOpen = false, setArtifactsOpen, artifacts = [], artifact = null, onArtifactCmd, onOpenArtifact,
   // handlers
   onSend,
   onAsk,                        // send a message and show the chat (Capabilities "Try")
@@ -186,7 +188,7 @@ export function JarvisHUD({
   const [drop, dropZone] = useCardDrop(order, (o) => onArrange && onArrange(o));
 
   // "/" puts the cursor in the ask box (when nothing is open over the home screen).
-  const overlayOpen = chatOpen || skillsOpen || capsOpen || powerOpen || memoryOpen;
+  const overlayOpen = chatOpen || skillsOpen || capsOpen || powerOpen || memoryOpen || artifactsOpen;
   useEffect(() => {
     const onKey = (e) => {
       if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || overlayOpen) return;
@@ -327,10 +329,15 @@ export function JarvisHUD({
         onOpenChat={() => { closeMemory(); setChatOpen(true); }}
         onOpenConversation={(id) => { onOpenConversation(id); closeMemory(); setChatOpen(true); }}
       />
+      <ArtifactsOverlay
+        open={artifactsOpen} onClose={() => setArtifactsOpen(false)}
+        items={artifacts} artifact={artifact} onCmd={onArtifactCmd} onPreview={onPreview}
+      />
       <ChatOverlay
         open={chatOpen} onClose={() => setChatOpen(false)}
         status={status} messages={messages} onSend={onSend} onStop={onStop} onReset={onReset}
-        onUpload={onUpload} taskModelTiers={taskModelTiers} runAction={runAction} onPreview={onPreview} onNotify={onNotify}
+        onUpload={onUpload} taskModelTiers={taskModelTiers} runAction={runAction} onPreview={onPreview}
+        onOpenArtifact={onOpenArtifact} onNotify={onNotify}
         taskTier={taskTier} onTaskTier={onTaskTier}
         agentMode={agentMode} activeAgent={activeAgent} onPickAgent={onPickAgent}
         conversations={conversations} onNewChat={onNewChat}

@@ -159,3 +159,95 @@ export function plainPreview(text) {
     .replace(/`([^`]*)`/g, "$1");
   return inlineMarkdownSegments(flat).map((s) => s.content).join("").replace(/\s+/g, " ").trim();
 }
+
+export const ARTIFACT_KIND = { page: "Web page", doc: "Document", code: "Code" };
+
+/** A document artifact's Markdown as blocks: the subset the writer is asked for (headings,
+ *  paragraphs, lists, quotes, code blocks, rules, tables). Nested lists come out flat.
+ *  Rendered by React, so nothing in it can become HTML. The phone's documentBlocks. */
+export function documentBlocks(text) {
+  const lines = (text ?? "").replace(/\r\n/g, "\n").split("\n");
+  const out = [];
+  let para = [];
+  const flush = () => {
+    if (para.join("").trim()) out.push(...splitMarkdownTables(para.join("\n")));
+    para = [];
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^\s*```/.test(line)) {
+      flush();
+      const lang = (line.match(/^\s*```\s*([\w+#.-]*)/)?.[1] ?? "").toLowerCase();
+      const code = [];
+      for (i++; i < lines.length && !/^\s*```/.test(lines[i]); i++) code.push(lines[i]);
+      out.push({ kind: "code", content: code.join("\n"), ...(lang ? { lang } : {}) });
+      continue;
+    }
+    const heading = line.match(/^\s{0,3}(#{1,6})\s+(.*?)[\s#]*$/);
+    const item = line.match(/^\s*([-*+]|\d+[.)])\s+(.*)$/);
+    const quote = line.match(/^\s*>\s?(.*)$/);
+    if (!line.trim()) flush();
+    else if (heading) {
+      flush();
+      out.push({ kind: "heading", level: heading[1].length, content: heading[2] });
+    } else if (/^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/.test(line)) {
+      flush();
+      out.push({ kind: "rule" });
+    } else if (item) {
+      flush();
+      const last = out[out.length - 1];
+      const ordered = /\d/.test(item[1]);
+      if (last?.kind === "list" && last.ordered === ordered) last.items.push(item[2]);
+      else out.push({ kind: "list", ordered, items: [item[2]] });
+    } else if (quote) {
+      flush();
+      const last = out[out.length - 1];
+      if (last?.kind === "quote" && /^\s*>/.test(lines[i - 1] ?? "")) last.content += `\n${quote[1]}`;
+      else out.push({ kind: "quote", content: quote[1] });
+    } else para.push(line);
+  }
+  flush();
+  return out;
+}
+
+const escapeHtml = (s) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const inlineHtml = (s) => inlineMarkdownSegments(s).map((p) =>
+  p.kind === "bold" ? `<strong>${escapeHtml(p.content)}</strong>`
+    : p.kind === "boldItalic" ? `<strong><em>${escapeHtml(p.content)}</em></strong>`
+    : p.kind === "code" ? `<code>${escapeHtml(p.content)}</code>`
+    : p.kind === "math" ? `<code>${escapeHtml(p.source)}</code>`
+    : escapeHtml(p.content)).join("");
+
+const PRINT_CSS =
+  "@page{margin:18mm 16mm}body{font:11pt/1.55 Georgia,'Noto Serif',serif;color:#111;max-width:46em;margin:auto}" +
+  "h1,h2,h3,h4,h5,h6{font-family:Helvetica,Arial,sans-serif;break-after:avoid}" +
+  "h1{font-size:20pt;margin:0 0 10pt}h2{font-size:15pt;margin:16pt 0 6pt}" +
+  "h3,h4,h5,h6{font-size:12pt;margin:12pt 0 4pt}p,li,blockquote{white-space:pre-line}" +
+  "blockquote{margin:0 0 8pt;padding-left:10pt;border-left:3px solid #999;color:#444}" +
+  "pre{font:9.5pt/1.45 'Courier New',monospace;background:#f4f4f4;padding:8pt;" +
+  "white-space:pre-wrap;break-inside:avoid}table{border-collapse:collapse;margin:0 0 10pt}" +
+  "th,td{border:1px solid #bbb;padding:4pt 8pt;text-align:left}th{background:#eee}" +
+  "hr{border:0;border-top:1px solid #bbb}";
+
+/** A document as a printable page (Save as PDF): the blocks the viewer shows, every bit of
+ *  text escaped, and the print dialog opened as it loads. The phone's documentHtml. */
+export function documentHtml(title, markdown) {
+  const body = documentBlocks(markdown).map((b) => {
+    if (b.kind === "heading") return `<h${b.level}>${inlineHtml(b.content)}</h${b.level}>`;
+    if (b.kind === "list") {
+      const tag = b.ordered ? "ol" : "ul";
+      return `<${tag}>${b.items.map((i) => `<li>${inlineHtml(i)}</li>`).join("")}</${tag}>`;
+    }
+    if (b.kind === "quote") return `<blockquote>${inlineHtml(b.content)}</blockquote>`;
+    if (b.kind === "code") return `<pre>${escapeHtml(b.content)}</pre>`;
+    if (b.kind === "rule") return "<hr>";
+    if (b.kind === "table") {
+      const cells = (row, tag) => `<tr>${row.map((c) => `<${tag}>${inlineHtml(c)}</${tag}>`).join("")}</tr>`;
+      return `<table><thead>${cells(b.header, "th")}</thead><tbody>${b.rows.map((r) => cells(r, "td")).join("")}</tbody></table>`;
+    }
+    return `<p>${inlineHtml(b.content)}</p>`;
+  }).join("\n");
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>` +
+    `<style>${PRINT_CSS}</style></head><body>${body}<script>addEventListener("load",()=>print())</script></body></html>`;
+}

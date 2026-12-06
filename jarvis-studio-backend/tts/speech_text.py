@@ -17,6 +17,7 @@ _EDGES = (
     (re.compile(r"\[([^\]]+)\]\([^\s)]+(?:\s+[^)]*)?\)"), r"\1"),    # link → its label
     (re.compile(r"`{1,3}([^`]+)`{1,3}"), r"\1"),
     (re.compile(r"~~(?=\S)([\s\S]*?\S)~~"), r"\1"),
+    (re.compile(r"\s*\(artifact [a-z0-9]+\)"), ""),                   # an artifact's id is for the model
     (re.compile(r"^\s{0,3}#{1,6}\s+", re.M), ""),                     # headings
     (re.compile(r"^(\s*)[-+*]\s+", re.M), r"\1"),                     # bullets
     (re.compile(r"^(\s*)\d+[.)]\s+", re.M), r"\1"),                   # numbered items

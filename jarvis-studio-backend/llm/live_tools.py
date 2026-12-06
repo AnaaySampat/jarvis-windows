@@ -453,6 +453,45 @@ def function_declarations(places_ok: "bool | None" = None,
         _fn("read_pdf",
             "Read the text of a PDF file so you can summarise or answer about it.",
             {"path": _str("Path or name of the PDF to read.")}, ["path"]),
+        _fn("make_artifact",
+            "Make something the user can open, keep and print, shown as a card in the chat: "
+            "a web page that runs (an app, game, calculator, quiz, chart, landing page: "
+            "HTML/CSS/JS; 'HTML code for X' is a page too, so it can be run), a document "
+            "(notes, an essay, a report, a letter, a study sheet) or code in any language "
+            "(shown, not run). Use it when the user asks for one of these to be made or "
+            "written, or to change one made earlier (pass its edit_id). Short answers (a "
+            "poem, a paragraph, a one-line command) go in your reply instead. A separate "
+            "writer makes it from your request alone, so put everything it needs there. "
+            "Don't repeat the content in your reply afterwards: the card shows it. For a "
+            "small change to one made earlier, the editor's edit_artifact is quicker and "
+            "keeps the rest as it is.",
+            {"kind": _str("What to make.", ["page", "doc", "code"]),
+             "title": _str("A short name, e.g. 'Tip calculator'."),
+             "request": _str("Everything the writer needs: what it is, what it must do or "
+                             "say, and any facts, text, numbers or style from the "
+                             "conversation. For a change: what to change."),
+             "language": _str("For code: the programming language, e.g. 'python'."),
+             "edit_id": _str("To change an artifact made earlier: the id from its result, "
+                             "e.g. 'lq3x9a2b'. Omit to make a new one.")},
+            ["kind", "title", "request"]),
+        _fn("edit_artifact",
+            "The editor for an artifact made earlier (document, web page or code): read its "
+            "text, or change one exact part of it in place. Quicker than make_artifact's full "
+            "rewrite, and everything else stays word for word. You haven't seen its text: "
+            "read it first. Each change is a new version the user can step back from. "
+            "Several changes: one call each.",
+            {"action": _str("read: get its text. change: replace find with text.",
+                            ["read", "change"]),
+             "id": _str("Its id from when it was made, e.g. 'lq3x9a2b'. Omit for the one "
+                        "open on the screen."),
+             "find": _str("For change: the exact text to replace, copied from what you read, "
+                          "with enough words around it to occur only once. Empty: add text "
+                          "at the end."),
+             "text": _str("For change: what replaces find (Markdown in a document). Empty "
+                          "deletes find."),
+             "from": {"type": "INTEGER", "description":
+                      "For read: the character to start from, to read on in a long one."}},
+            ["action"]),
         _fn("text_to_pdf", "Save some text as a PDF file in the user's Documents.",
             {"text": _str("The body text to put in the PDF."),
              "title": _str("Optional title / heading for the document.")}, ["text"]),
@@ -594,6 +633,12 @@ GROUPS = {
                 "get_time", "get_day", "forget_fact")),
     "send": ("Sending something to the user themself: their own WhatsApp or email",
              ("send_to_me",)),
+    "create": ("Making a web page, app, game, document, report, letter or code the user "
+               "can open, keep and print (an artifact)",
+               ("make_artifact",)),
+    # No cue: only load_tools brings the editor in, once a turn is about changing one.
+    "editor": ("Reading or changing one exact part of an artifact made earlier",
+               ("edit_artifact",)),
 }
 
 # Cheap word cues that pre-load a group, so the common turn never pays load_tools.
@@ -621,6 +666,10 @@ _CUES = {
     "system": r"\b(shut ?down|restart|reboot|hibernate|log ?off|sign out|ip|speed ?test|"
               r"internet speed|bandwidth|news|headlines|time|date|what day|where am i|"
               r"forget)\b",
+    "create": r"\b(make|build|create|write|draft|code|design|generate)\b.*\b(page|website|"
+              r"site|app|game|quiz|calculator|dashboard|tracker|timer|document|doc|essay|"
+              r"report|letter|notes|summary|study sheet|cheat ?sheet|resume|cv|story|"
+              r"script|program|function|code|html|artifact)\b|\bartifacts?\b",
     "send": r"\b(send|whatsapp|e-?mail|mail|text|message) (?:it |this |that |them )?(?:to )?me\b|"
             r"\bto (?:my|me on) (?:whatsapp|e-?mail|inbox|mail)\b",
 }
@@ -822,6 +871,14 @@ _SPEC = {
     "get_location":      lambda a: {"type": "location"},
     "internet_speed":    lambda a: {"type": "internet_speed"},
     "read_pdf":          lambda a: {"type": "read_pdf", "path": a.get("path", "")},
+    "make_artifact":     lambda a: {"type": "artifact", "kind": a.get("kind", ""),
+                                    "title": a.get("title", ""),
+                                    "request": a.get("request", ""),
+                                    "language": a.get("language", ""),
+                                    "edit_id": a.get("edit_id", "")},
+    "edit_artifact":     lambda a: {"type": "edit_artifact", "do": a.get("action", "read"),
+                                    "id": a.get("id", ""), "find": a.get("find", ""),
+                                    "text": a.get("text", ""), "from": a.get("from", 0)},
     "text_to_pdf":       lambda a: {"type": "text_to_pdf", "text": a.get("text", ""),
                                     "title": a.get("title", "")},
     "manage_schedule":   lambda a: {"type": "schedule", "do": a.get("action", "get"),

@@ -110,6 +110,8 @@ export function useWebSocket(view = "main") {
   const [setupProgress, setSetupProgress] = useState(null); // first-run asset download {total, order, items, complete}
   const [agentTasks, setAgentTasks] = useState([]); // autopilot activity feed: steps + screenshots per task
   const [conversations, setConversations] = useState([]); // saved-chat "Recents" metadata [{id,title,ts,count}]
+  const [artifacts, setArtifacts] = useState([]);          // Artifacts list, newest first, without content
+  const [artifact, setArtifact] = useState(null);          // the one open in the viewer, with versions
   const [memory, setMemory] = useState(null);             // Memory view snapshot {facts, playbooks, learned, conversations, current, location}
   const [routineResult, setRoutineResult] = useState(null);  // last Memory ▸ Routines save {ok, message}
   const [devicePairing, setDevicePairing] = useState(null); // active QR pairing payload {ok,payload,pin,host,...}
@@ -196,6 +198,12 @@ export function useWebSocket(view = "main") {
             break;
           case "memory":
             setMemory(msg.data || null);
+            break;
+          case "artifacts":
+            setArtifacts(Array.isArray(msg.data?.items) ? msg.data.items : []);
+            break;
+          case "artifact":
+            setArtifact(msg.data || null);
             break;
           case "routine_saved":
             setRoutineResult({ ...(msg.data || {}) });    // a new object each time
@@ -611,6 +619,9 @@ export function useWebSocket(view = "main") {
   const listMemory = useCallback(() => wsSend({ type: "memory_list" }), [wsSend]);
   const rememberFact = useCallback((text) => wsSend({ type: "memory_remember", data: { text } }), [wsSend]);
   const forgetMemory = useCallback((kind, id) => wsSend({ type: "memory_forget", data: { kind, id } }), [wsSend]);
+  // Artifacts viewer: list / open / close / save / restore / delete (backend handle_artifact).
+  const artifactCmd = useCallback((cmd, id = "", extra = {}) =>
+    wsSend({ type: "artifact", data: { do: cmd, id, ...extra } }), [wsSend]);
   const saveRoutine = useCallback((r) => wsSend({ type: "routine_save", data: r }), [wsSend]);
   const runRoutine = useCallback((id) => wsSend({ type: "routine_run", data: { id } }), [wsSend]);
 
@@ -745,6 +756,7 @@ export function useWebSocket(view = "main") {
     stopControl, pauseControl, sendCorrection, finishListen, pttStart,
     resetConversation, newConversation, openConversation, deleteConversation, listConversations, clearConversations,
     memory, listMemory, rememberFact, forgetMemory, saveRoutine, runRoutine, routineResult,
+    artifacts, artifact, artifactCmd,
     sendOcr, sendLocation, sendManualLocation, respondPermission, respondClarify, setMute, runAction,
     setBrowserOpen, sendUpload, sendScreen, setAlwaysOnMode, setConversationModeOn,
     setOverlay, wsSend, gestureAction,

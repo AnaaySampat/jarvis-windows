@@ -7,7 +7,7 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, Legend,
   ResponsiveContainer,
 } from "recharts";
-import { inlineMarkdownSegments, splitCodeFences, splitMarkdownTables } from "../utils/markdown";
+import { ARTIFACT_KIND, documentBlocks, inlineMarkdownSegments, splitCodeFences, splitMarkdownTables } from "../utils/markdown";
 import CodeBlock from "./CodeBlock";
 
 // KaTeX loads the first time a reply has math in it, not at startup.
@@ -256,7 +256,7 @@ function FlowchartBlock({ body }) {
 }
 
 /* ── Action result card ───────────────────────────────────────────────────── */
-function ActionCard({ results, runAction }) {
+function ActionCard({ results, runAction, onOpenArtifact }) {
   const icon = (t) => ({
     open_app: "🪟", open: "🪟", launch: "🪟",
     close_app: "🗙", close: "🗙", kill: "🗙",
@@ -276,6 +276,7 @@ function ActionCard({ results, runAction }) {
     schedule: "🗓️", silence: "🤫", sleep_mode: "😴",
     browser: "🌐", web: "🌐", browser_task: "🤖", computer: "🖱", computer_task: "🤖",
     tv: "📺", tv_task: "📺",
+    artifact: "📄", edit_artifact: "✏️",
   })[t] ?? "⚡";
   return (
     <div className="action-cards">
@@ -286,6 +287,13 @@ function ActionCard({ results, runAction }) {
             <span className="action-msg">{r.message}</span>
             <span className="action-state">{r.ok ? "✓" : r.status === "unverified" ? "?" : r.status === "partial" ? "◐" : "✕"}</span>
           </div>
+          {r.ok && r.artifact?.id && onOpenArtifact && (
+            <button type="button" className="action-artifact" onClick={() => onOpenArtifact(r.artifact.id)}>
+              <span className="action-artifact-kind">{ARTIFACT_KIND[r.artifact.kind] || "Artifact"}</span>
+              <span className="action-artifact-title">{r.artifact.title}</span>
+              <span className="action-artifact-open">Open</span>
+            </button>
+          )}
           {r.image && (
             r.type === "generate_image" ? (
               <div className="action-image-wrap">
@@ -363,22 +371,47 @@ function TextBlock({ content, siblings, onPreview }) {
 
 function ProseBlock({ content }) {
   return splitMarkdownTables(content).map((b, i) =>
-    b.kind === "text" ? (
-      <p key={i} className="chat-text"><InlineText text={b.content} /></p>
-    ) : (
-      <div key={i} className="card table-block">
-        <div className="table-scroll">
-          <table className="jarvis-table">
-            <thead><tr>{b.header.map((c, j) => <th key={j}><InlineText text={c} /></th>)}</tr></thead>
-            <tbody>
-              {b.rows.map((row, r) => (
-                <tr key={r}>{row.map((c, j) => <td key={j}><InlineText text={c} /></td>)}</tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+    b.kind === "text"
+      ? <p key={i} className="chat-text"><InlineText text={b.content} /></p>
+      : <MdTable key={i} header={b.header} rows={b.rows} />);
+}
+
+function MdTable({ header, rows }) {
+  return (
+    <div className="card table-block">
+      <div className="table-scroll">
+        <table className="jarvis-table">
+          <thead><tr>{header.map((c, j) => <th key={j}><InlineText text={c} /></th>)}</tr></thead>
+          <tbody>
+            {rows.map((row, r) => (
+              <tr key={r}>{row.map((c, j) => <td key={j}><InlineText text={c} /></td>)}</tr>
+            ))}
+          </tbody>
+        </table>
       </div>
-    ));
+    </div>
+  );
+}
+
+/* ── A document artifact, read in the viewer ──────────────────────────────── */
+export function DocumentView({ text, onPreview }) {
+  const blocks = useMemo(() => documentBlocks(text), [text]);
+  return (
+    <div className="doc-view">
+      {blocks.map((b, i) => {
+        if (b.kind === "heading") { const H = `h${b.level}`; return <H key={i}><InlineText text={b.content} /></H>; }
+        if (b.kind === "list") {
+          const L = b.ordered ? "ol" : "ul";
+          return <L key={i}>{b.items.map((t, j) => <li key={j}><InlineText text={t} /></li>)}</L>;
+        }
+        if (b.kind === "quote") return <blockquote key={i}><InlineText text={b.content} /></blockquote>;
+        if (b.kind === "code") return <CodeBlock key={i} lang={b.lang ?? ""} code={b.content} onPreview={onPreview} />;
+        if (b.kind === "rule") return <hr key={i} />;
+        if (b.kind === "table") return <MdTable key={i} header={b.header} rows={b.rows} />;
+        return <p key={i}><InlineText text={b.content} /></p>;
+      })}
+    </div>
+  );
 }
 
 /* ── Segment parser ───────────────────────────────────────────────────────── */
@@ -409,7 +442,7 @@ function parseSegments(text) {
 // Block kind → renderer. Non-chart blocks ignore the extra tagHead prop.
 const BLOCKS = { CHART: ChartBlock, TABLE: TableBlock, SCHEDULE: ScheduleBlock, FLOWCHART: FlowchartBlock };
 
-export default function ResponseRenderer({ text, actions, runAction, onPreview }) {
+export default function ResponseRenderer({ text, actions, runAction, onPreview, onOpenArtifact }) {
   // Memoize the parse so a finalized bubble doesn't re-scan its text on every
   // re-render driven by another message still streaming.
   const segments = useMemo(() => parseSegments(text), [text]);
@@ -424,7 +457,7 @@ export default function ResponseRenderer({ text, actions, runAction, onPreview }
         if (Block) return <Block key={i} tagHead={seg.tagHead} body={seg.content} />;
         return <TextBlock key={i} content={seg.content} siblings={fenced} onPreview={onPreview} />;
       })}
-      {actions?.length > 0 && <ActionCard results={actions} runAction={runAction} />}
+      {actions?.length > 0 && <ActionCard results={actions} runAction={runAction} onOpenArtifact={onOpenArtifact} />}
     </div>
   );
 }

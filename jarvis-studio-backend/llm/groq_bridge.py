@@ -2633,7 +2633,8 @@ async def quick_completion(system: str, user: str, model: str = "",
                            max_tokens: int = 400, temperature: float = 0.0,
                            image_b64: str = "", thinking_budget="auto",
                            task_tier: str = "",
-                           fallbacks: "tuple[str, ...]" = ()) -> str:
+                           fallbacks: "tuple[str, ...]" = (),
+                           timeout: float = _QUICK_GEMINI_TIMEOUT) -> str:
     """One ISOLATED, non-streaming completion: no conversation history, no
     persona prompt, nothing recorded. The autopilot loop uses this for its silent
     step decisions; anything internal/mechanical can too. Returns "" on any
@@ -2695,7 +2696,7 @@ async def quick_completion(system: str, user: str, model: str = "",
             out = await _complete(route, msgs_for_route, max_tokens, temperature,
                                   thinking_budget=_route_thinking(route.model, user,
                                                                   thinking_budget),
-                                  timeout=_QUICK_GEMINI_TIMEOUT)
+                                  timeout=timeout)
         except RouteError as exc:
             last = str(exc)
             if not exc.status or exc.status >= 500:

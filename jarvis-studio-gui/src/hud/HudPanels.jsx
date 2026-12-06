@@ -660,7 +660,7 @@ function AgentMessage({ m }) {
   );
 }
 
-const ChatMessage = memo(function ChatMessage({ m, runAction, onCopy, onPreview }) {
+const ChatMessage = memo(function ChatMessage({ m, runAction, onCopy, onPreview, onOpenArtifact }) {
   if (m.role === "agents") return <AgentMessage m={m} />;
   const mine = m.role === "user";
   return (
@@ -669,7 +669,8 @@ const ChatMessage = memo(function ChatMessage({ m, runAction, onCopy, onPreview 
       <div className="cmsg-bubble">
         {mine
           ? m.text
-          : <ResponseRenderer text={m.text} actions={m.actions} runAction={runAction} onPreview={onPreview} />}
+          : <ResponseRenderer text={m.text} actions={m.actions} runAction={runAction} onPreview={onPreview}
+                              onOpenArtifact={onOpenArtifact} />}
       </div>
       {!mine && !m.streaming && m.text && onCopy && (
         <button type="button" className="cmsg-copy" onClick={() => onCopy(m.text)} aria-label="Copy reply" title="Copy reply">
@@ -703,6 +704,7 @@ const CHAT_STARTERS = [
 ];
 
 export function ChatOverlay({ open, onClose, status, messages = [], onSend, onStop, onReset, onUpload, runAction, onPreview,
+                              onOpenArtifact,
                               conversations = [], onNewChat, onOpenConversation, onDeleteConversation,
                               onRefreshConversations, onClearConversations, taskModelTiers = [], onNotify,
                               taskTier = "auto", onTaskTier,
@@ -889,7 +891,8 @@ export function ChatOverlay({ open, onClose, status, messages = [], onSend, onSt
             </div>
           )}
           {messages.map((m) => (
-            <ChatMessage key={m.id} m={m} runAction={runAction} onCopy={copy} onPreview={onPreview} />
+            <ChatMessage key={m.id} m={m} runAction={runAction} onCopy={copy} onPreview={onPreview}
+                         onOpenArtifact={onOpenArtifact} />
           ))}
           {status === "thinking" && (
             <div className="cmsg cmsg--jarvis"><span className="cmsg-role">JARVIS</span>

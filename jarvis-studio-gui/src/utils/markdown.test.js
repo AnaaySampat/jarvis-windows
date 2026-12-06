@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inlineMarkdownSegments, isPreviewableCode, plainPreview, previewPage, splitCodeFences, splitMarkdownTables } from "./markdown";
+import { documentBlocks, documentHtml, inlineMarkdownSegments, isPreviewableCode, plainPreview, previewPage, splitCodeFences, splitMarkdownTables } from "./markdown";
 
 describe("inlineMarkdownSegments", () => {
   it("splits bold and bold italic, leaving single asterisks alone", () => {
@@ -99,5 +99,35 @@ describe("code blocks", () => {
     ]);
     expect(page).toContain("<style>\np{color:red}\n</style></head>");
     expect(page).toContain("let s='<\\/script>'\n</script></body>");
+  });
+});
+
+describe("documentBlocks", () => {
+  it("reads a document artifact's Markdown as blocks, in order", () => {
+    const doc = [
+      "# Photosynthesis", "Plants make **food**", "from light.", "",
+      "- light", "- water", "Then:", "1. absorb", "2) convert",
+      "> Quote one", "> and two", "---", "```", "# not a heading", "```",
+      "| a | b |", "|---|---|", "| 1 | 2 |",
+    ].join("\n");
+    expect(documentBlocks(doc)).toEqual([
+      { kind: "heading", level: 1, content: "Photosynthesis" },
+      { kind: "text", content: "Plants make **food**\nfrom light." },
+      { kind: "list", ordered: false, items: ["light", "water"] },
+      { kind: "text", content: "Then:" },
+      { kind: "list", ordered: true, items: ["absorb", "convert"] },
+      { kind: "quote", content: "Quote one\nand two" },
+      { kind: "rule" },
+      { kind: "code", content: "# not a heading" },
+      { kind: "table", header: ["a", "b"], rows: [["1", "2"]] },
+    ]);
+  });
+
+  it("prints a document with every bit of its text escaped", () => {
+    const page = documentHtml("<Notes>", "# Hi <b>\n\n**bold** <script>alert(1)</script>");
+    expect(page).toContain("<title>&lt;Notes&gt;</title>");
+    expect(page).toContain("<h1>Hi &lt;b&gt;</h1>");
+    expect(page).toContain("<p><strong>bold</strong> &lt;script&gt;alert(1)&lt;/script&gt;</p>");
+    expect(page.match(/<script>/g)).toHaveLength(1);   // only the print call
   });
 });

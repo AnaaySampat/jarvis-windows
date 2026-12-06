@@ -87,6 +87,7 @@ export default function App() {
     dismissWarning, clearAgentTasks, sendConfig, refreshModels, rerankModels, repairSetup, sendMessage,
     resetConversation, newConversation, openConversation, deleteConversation, listConversations, clearConversations,
     memory, listMemory, rememberFact, forgetMemory, saveRoutine, runRoutine, routineResult,
+    artifacts, artifact, artifactCmd,
     sendLocation, sendManualLocation, triggerListen, stopSpeech,
     stopControl, finishListen, pttStart,
     respondPermission, respondClarify, setMute, runAction, setBrowserOpen, sendUpload,
@@ -104,6 +105,7 @@ export default function App() {
   const [capsOpen, setCapsOpen] = useState(false);
   const [powerOpen, setPowerOpen] = useState(false);
   const [memoryOpen, setMemoryOpen] = useState(false);
+  const [artifactsOpen, setArtifactsOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -162,13 +164,14 @@ export default function App() {
       const open = [
         [cameraOpen, setCameraOpen], [customizeOpen, setCustomizeOpen], [activityOpen, setActivityOpen], [memoryOpen, setMemoryOpen],
         [powerOpen, setPowerOpen], [chatOpen, setChatOpen], [skillsOpen, setSkillsOpen], [capsOpen, setCapsOpen],
+        [artifactsOpen, setArtifactsOpen],
       ].find(([isOpen]) => isOpen);
       if (open) { e.preventDefault(); open[1](false); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [openSettings, showSettings, paletteOpen, blocking, customizeOpen, activityOpen, memoryOpen,
-      powerOpen, chatOpen, skillsOpen, capsOpen, cameraOpen]);
+      powerOpen, chatOpen, skillsOpen, capsOpen, cameraOpen, artifactsOpen]);
 
   // Effective HUD config: the base preset recolored by the user/JARVIS screen
   // settings. Memoized so it keeps a stable identity across the many re-renders
@@ -311,6 +314,13 @@ export default function App() {
   useEffect(() => {
     if (memoryOpen || paletteOpen) listMemory();
   }, [memoryOpen, paletteOpen, commands, listMemory]);
+  // Artifacts: the list on open; a chat card's Open shows that one.
+  useEffect(() => { if (artifactsOpen) artifactCmd("list"); }, [artifactsOpen, artifactCmd]);
+  const openArtifact = useCallback((id) => {
+    setChatOpen(false);
+    setArtifactsOpen(true);
+    artifactCmd("open", id);
+  }, [artifactCmd]);
 
   // Re-send coords once the socket (re)connects, in case GPS resolved first.
   useEffect(() => {
@@ -396,6 +406,8 @@ export default function App() {
         { keywords: "chat reset clear fresh" }),
       cmd("memory", "Panels", "Memory — what JARVIS knows", "memory", () => setMemoryOpen(true),
         { keywords: "facts routines playbooks remember forget saved chats" }),
+      cmd("artifacts", "Panels", "Artifacts — pages, documents and code JARVIS made", "note", () => setArtifactsOpen(true),
+        { keywords: "artifact page app game document doc report code pdf versions" }),
       cmd("skills", "Panels", "Skills", "skills", () => setSkillsOpen(true), { keywords: "record qr screenshot folders" }),
       cmd("caps", "Panels", "What can JARVIS do?", "caps", () => setCapsOpen(true), { keywords: "capabilities help features" }),
       cmd("activity", "Panels", "Agent activity", "activity", () => setActivityOpen(true),
@@ -567,6 +579,8 @@ export default function App() {
           capsOpen={capsOpen} setCapsOpen={setCapsOpen}
           powerOpen={powerOpen} setPowerOpen={setPowerOpen}
           memoryOpen={memoryOpen} setMemoryOpen={setMemoryOpen}
+          artifactsOpen={artifactsOpen} setArtifactsOpen={setArtifactsOpen}
+          artifacts={artifacts} artifact={artifact} onArtifactCmd={artifactCmd} onOpenArtifact={openArtifact}
           memory={memory} onRemember={rememberFact} onForget={forgetMemory}
           onSaveRoutine={saveRoutine} onRunRoutine={runRoutine} routineResult={routineResult}
           onSend={sendMessage}

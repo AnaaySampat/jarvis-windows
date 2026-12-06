@@ -344,6 +344,39 @@
 .memx-ol li::marker { font-family: var(--mono); font-size: 12px; color: var(--amber); }
 .memx-empty { padding: 28px 6px; font-size: 14px; line-height: 1.6; color: var(--txt-3); }
 
+/* Artifacts viewer (ArtifactsOverlay), in the Memory overlay's frame. */
+.art-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+.art-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 6px; cursor: pointer;
+  font-family: var(--body); font-size: 12.5px; font-weight: 500; color: var(--txt-2); background: none;
+  border: 1px solid var(--line); transition: color 0.15s, border-color 0.15s, background 0.15s; }
+.art-btn:hover, .art-btn:focus-visible, .art-btn.is-on { color: var(--txt); border-color: var(--ac); outline: none; }
+.art-btn:disabled { opacity: 0.45; cursor: default; }
+.art-btn--go { color: var(--ac2); border-color: color-mix(in oklab, var(--ac) 30%, transparent); }
+.art-btn--danger:hover, .art-btn--danger:focus-visible { color: #ff97a3; border-color: rgba(255,84,104,0.4); }
+.art-btn--danger.is-armed { color: #ffd0d6; background: rgba(255,84,104,0.16); border-color: rgba(255,84,104,0.6); }
+.art-versions { list-style: none; margin: 0 0 14px; }
+.art-versions li { display: flex; align-items: center; gap: 12px; padding: 8px 6px; border-top: 1px solid var(--line);
+  font-size: 13.5px; color: var(--txt-2); }
+.art-versions li > span:first-child { flex: 1; min-width: 0; }
+.art-edit { width: 100%; min-height: 52vh; padding: 12px; border-radius: 8px; resize: vertical;
+  font: 13px/1.55 var(--mono); color: var(--txt); background: rgba(0,0,0,0.25); border: 1px solid var(--line); }
+.art-edit:focus { outline: none; border-color: var(--ac); }
+.doc-view { font-size: 15px; line-height: 1.65; color: var(--txt); overflow-wrap: anywhere; }
+.doc-view h1, .doc-view h2, .doc-view h3, .doc-view h4, .doc-view h5, .doc-view h6 { margin: 18px 0 8px; line-height: 1.3; }
+.doc-view h1 { font-size: 22px; } .doc-view h2 { font-size: 18px; } .doc-view h3 { font-size: 16px; }
+.doc-view p, .doc-view blockquote { margin: 0 0 10px; white-space: pre-line; }
+.doc-view ul, .doc-view ol { margin: 0 0 10px; padding-left: 22px; }
+.doc-view blockquote { padding-left: 12px; border-left: 3px solid var(--line); color: var(--txt-2); }
+.doc-view hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
+/* The Open button on an artifact's chat card. */
+.action-artifact { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 8px; padding: 9px 12px;
+  border-radius: 8px; cursor: pointer; text-align: left; background: color-mix(in oklab, var(--ac) 7%, transparent);
+  border: 1px solid color-mix(in oklab, var(--ac) 24%, transparent); color: var(--txt); font: inherit; }
+.action-artifact:hover, .action-artifact:focus-visible { border-color: var(--ac); outline: none; }
+.action-artifact-kind { font-family: var(--mono); font-size: 10.5px; letter-spacing: 1px; text-transform: uppercase; color: var(--txt-3); }
+.action-artifact-title { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.action-artifact-open { font-size: 12.5px; color: var(--ac2); }
+
 @media (prefers-reduced-motion: reduce) {
   .memx, .memx-panel, .memx-tick, .memx-list > li { transition: none; }
 }

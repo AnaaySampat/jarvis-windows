@@ -840,6 +840,12 @@ def _run_one_impl(spec: dict) -> dict:
                           or "a high-quality illustration",
                 "message": "Generating an image…"}
 
+    elif atype == "artifact":
+        import artifacts
+        return artifacts.make(spec)
+    elif atype == "edit_artifact":
+        import artifacts
+        return artifacts.edit(spec)
     elif atype in ("text_to_pdf", "make_pdf", "create_pdf", "save_pdf"):
         ok, msg = skills.text_to_pdf(spec)
         saved = re.search(r"saved to (.+?)\.?$", msg or "") if ok else None

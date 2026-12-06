@@ -4679,6 +4679,34 @@ async def handle_preview_html(data) -> None:
         await emit("warning", f"The preview didn't open: {exc}")
 
 
+async def handle_artifact(data) -> None:
+    """The artifacts viewer (HUD): list, open, close, save the user's edit, restore a
+    version, delete. Local only (not on the remote allowlist). Opening one makes it the
+    editor's default (edit_artifact with no id)."""
+    import artifacts
+    d = data or {}
+    do, aid = str(d.get("do") or ""), str(d.get("id") or "")
+    if do == "open":
+        artifacts.on_screen = aid
+    elif do == "close":
+        artifacts.on_screen = ""
+        return
+    elif do == "save":
+        r = artifacts.save_draft(aid, str(d.get("content") or ""))
+        if not r.get("ok"):
+            await emit("warning", r.get("message") or "It couldn't be saved.")
+    elif do == "restore":
+        if artifacts.restore(aid, int(d.get("index") or 0)) is None:
+            await emit("warning", "That version isn't there any more.")
+    elif do == "delete":
+        artifacts.delete(aid)
+        if artifacts.on_screen == aid:
+            artifacts.on_screen = ""
+    if do in ("open", "save", "restore"):
+        await emit("artifact", artifacts.get(aid) or {"id": aid, "missing": True})
+    await emit("artifacts", {"items": artifacts.listing()})
+
+
 async def handle_routine_save(data) -> None:
     """Memory ▸ Routines ▸ Add / Edit. The result line goes back to the form."""
     d = data or {}
@@ -5591,6 +5619,7 @@ async def main(use_text: bool) -> None:
     register_handler("memory_remember", handle_memory_remember)
     register_handler("memory_forget", handle_memory_forget)
     register_handler("preview_html", handle_preview_html)
+    register_handler("artifact", handle_artifact)
     # Android TV setup — local HUD only (host-configuring, never on the remote allowlist).
     register_handler("tv.state", handle_tv_state)
     register_handler("tv.pair", handle_tv_pair)
@@ -5606,6 +5635,8 @@ async def main(use_text: bool) -> None:
     register_handler("connectors.disconnect", handle_connectors_disconnect)
     from actions import tv as _tv
     _tv.attach_loop(_main_loop)
+    import artifacts as _artifacts
+    _artifacts.attach(_main_loop, _interrupt)
     # ── Remote mobile control ────────────────────────────────────────────────
     # Bring up the crypto identity registry. If it fails (e.g. cryptography wheel
     # missing in a frozen build), remote stays OFF and the socket keeps its
