@@ -306,6 +306,49 @@ class WakeClipTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self._cmd("should not be read", speech=False), "")
 
 
+class StopTests(unittest.IsolatedAsyncioTestCase):
+    """STOP cuts off a model call in flight, not when the model next answers (the
+    phone's per-turn abort, 3.1)."""
+
+    async def test_stop_cancels_a_model_still_waiting_to_answer(self):
+        main._interrupt = asyncio.Event()
+        closed = []
+
+        async def slow_model():
+            try:
+                yield "", "Hel"
+                await asyncio.sleep(60)          # the model goes quiet
+                yield "", "Hello"
+            finally:
+                closed.append(True)
+
+        async def stop_soon():
+            await asyncio.sleep(0.05)
+            main._interrupt.set()
+            await asyncio.sleep(0)
+            main._interrupt.clear()              # a new turn starting can't revive it
+        got = []
+        stopper = asyncio.create_task(stop_soon())
+        await asyncio.wait_for(self._collect(main._until_stopped(slow_model()), got), 2)
+        await stopper
+        self.assertEqual(got, [("", "Hel")])
+        self.assertEqual(closed, [True])
+
+    async def test_without_stop_every_chunk_arrives(self):
+        main._interrupt = asyncio.Event()
+
+        async def model():
+            for i in range(3):
+                yield "", str(i)
+        got = []
+        await self._collect(main._until_stopped(model()), got)
+        self.assertEqual(got, [("", "0"), ("", "1"), ("", "2")])
+
+    async def _collect(self, stream, into):
+        async for item in stream:
+            into.append(item)
+
+
 class ClaimTests(unittest.TestCase):
     def test_bare_ok_is_a_claim_but_a_question_is_not(self):
         self.assertTrue(main._claimed_done_without_acting("increase the volume", "OK.", []))

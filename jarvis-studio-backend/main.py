@@ -170,6 +170,37 @@ def _interrupted() -> bool:
     return _interrupt is not None and _interrupt.is_set()
 
 
+async def _until_stopped(stream):
+    """``stream``'s items until STOP: a model call waiting on its next chunk (or its
+    first, or a route ladder walking timeouts) is cancelled the moment STOP is
+    pressed, not when the model next answers. The phone's per-turn abort (3.1): the
+    stop is seen at once, so a new turn clearing the flag can't revive this one."""
+    stop = _interrupt
+    if stop is None:
+        async for item in stream:
+            yield item
+        return
+    it = stream.__aiter__()
+    halt = asyncio.ensure_future(stop.wait())
+    try:
+        while not stop.is_set():
+            nxt = asyncio.ensure_future(it.__anext__())
+            await asyncio.wait({nxt, halt}, return_when=asyncio.FIRST_COMPLETED)
+            if not nxt.done():
+                nxt.cancel()            # cancels the HTTP request under it
+                await asyncio.gather(nxt, return_exceptions=True)
+                return
+            try:
+                item = nxt.result()
+            except StopAsyncIteration:
+                return
+            yield item
+    finally:
+        halt.cancel()
+        if hasattr(it, "aclose"):
+            await it.aclose()
+
+
 # Computer-control overlay state: the user can PAUSE the running autopilot loop (it
 # holds between steps without acting) and type live CORRECTIONS that get injected
 # into the operator's next decision. Both are read by autopilot.run_task via the
@@ -1494,6 +1525,8 @@ def _track_task(coro, label: str) -> asyncio.Task:
 
 
 _PIPELINE_FAIL_MSG = "Sorry sir — something went wrong on my end. Please try again."
+# A turn STOP cut off before the model said anything (shown, never spoken).
+_STOPPED_MSG = "Stopped."
 _EMPTY_REPLY_MSG = ("I'm afraid I didn't get a useful answer that time, sir. "
                     "Could you try again?")
 
@@ -2033,10 +2066,12 @@ async def _completion_check(user_text: str, observed_results: "list[dict]",
              "exactly: OK")
     raw = ""
     tool_sink: "list" = []
-    async for _d, raw in stream_prompt(check, record_history=False, slim=True,
-                                       tool_sink=tool_sink, task_tier=task_tier):
+    async for _d, raw in _until_stopped(stream_prompt(check, record_history=False, slim=True,
+                                                      tool_sink=tool_sink, task_tier=task_tier)):
         if _interrupted():
             return []
+    if _interrupted():                  # stopped before the model said anything
+        return []
     loop = asyncio.get_running_loop()
     if tool_sink:
         specs = [live_tools.to_spec(c.get("name", ""), c.get("args")) for c in tool_sink]
@@ -2180,9 +2215,9 @@ async def _stream_and_speak(prompt: str, record_history: bool = True,
 
     try:
         await emit("status", "thinking")
-        async for _delta, full_raw in stream_prompt(prompt, record_history=record_history,
-                                                    slim=slim, tool_sink=tool_sink,
-                                                    task_tier=task_tier):
+        async for _delta, full_raw in _until_stopped(stream_prompt(
+                prompt, record_history=record_history, slim=slim, tool_sink=tool_sink,
+                task_tier=task_tier)):
             if _interrupted():
                 break
             if not started:
@@ -2202,7 +2237,7 @@ async def _stream_and_speak(prompt: str, record_history: bool = True,
         disp = _display_text(full_raw)
         clean = _strip_reasoning(disp, quote_only=quote_only) if leaky else disp
         if not clean.strip() and not tool_sink:
-            clean = empty_reply or _EMPTY_REPLY_MSG
+            clean = _STOPPED_MSG if _interrupted() else (empty_reply or _EMPTY_REPLY_MSG)
         if leaky:
             await emit("stream_delta", {"sid": sid, "text": clean})
         if speak_ok and not _interrupted():
@@ -3221,8 +3256,8 @@ async def _chat_turn(text: str, task_tier: str, agent: str = "chat",
         # Native function/tool calls land here (empty unless the model called
         # tools); the bridge keeps yielding (delta, full) text exactly as before.
         tool_sink: "list" = []
-        async for _delta, full_raw in stream_prompt(text, tool_sink=tool_sink,
-                                                    task_tier=task_tier):
+        async for _delta, full_raw in _until_stopped(stream_prompt(text, tool_sink=tool_sink,
+                                                                   task_tier=task_tier)):
             if _interrupted():          # user hit Stop — abort generation now
                 break
             if not started:
@@ -3245,7 +3280,8 @@ async def _chat_turn(text: str, task_tier: str, agent: str = "chat",
                 disp = _strip_reasoning(disp, quote_only=quote_only)
             if not started:
                 await emit("stream_start", {"sid": sid})
-            await emit("response_end", {"sid": sid, "text": disp, "actions": []})
+            await emit("response_end", {"sid": sid, "text": disp.strip() or _STOPPED_MSG,
+                                        "actions": []})
             return
 
         # A tool-only turn (the model called a function with no spoken preamble)
