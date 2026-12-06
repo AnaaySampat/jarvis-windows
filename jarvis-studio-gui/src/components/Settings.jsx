@@ -816,6 +816,9 @@ const SERVICE_KEYS = [
   { id: "tavily", name: "Tavily (web search backup)", key: "tavily_api_key", has: "has_tavily_key",
     multi: true, ph: "tvly-…", where: "app.tavily.com",
     note: "Answers web searches only when Gemini can't: no Gemini key, or its search quota is spent." },
+  { id: "keenable", name: "Keenable (second search backup)", key: "keenable_api_key", has: "has_keenable_key",
+    multi: true, ph: "Keenable API key", where: "keenable.ai",
+    note: "Used only when Gemini search can't answer, and after Tavily if a Tavily key is set. Searches are logged under Keenable's default data policy; only an Enterprise zero-data-retention agreement differs." },
 ];
 const ALL_KEYS = [...LLM_PROVIDERS, ...SERVICE_KEYS];
 
@@ -879,7 +882,7 @@ const SECTIONS = [
   { id: "ai", label: "Intelligence", icon: "spark", desc: "Where JARVIS thinks, and with which model.",
     words: "provider model llm vertex gemini offline ollama auto image" },
   { id: "keys", label: "API Keys", icon: "key", desc: "Credentials for model providers and services. Stored on this PC only.",
-    words: "api keys groq gemini nvidia openrouter mistral claude anthropic openai gpt grok xai meta llama elevenlabs maps tavily web search credentials" },
+    words: "api keys groq gemini nvidia openrouter mistral claude anthropic openai gpt grok xai meta llama elevenlabs maps tavily keenable web search credentials" },
   { id: "routing", label: "Routing & Quota", icon: "route", desc: "How requests are spread across your models and keys.",
     words: "smart routing rank tiers quota rate limit benched free" },
   { id: "autopilot", label: "Autopilot", icon: "cursor", desc: "Agent mode, and the operator that drives the browser and desktop for multi-step tasks.",

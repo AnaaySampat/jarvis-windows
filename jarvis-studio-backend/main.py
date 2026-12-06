@@ -4145,12 +4145,13 @@ async def handle_set_config(data) -> None:
                                         "picovoice_key", "spotify_client_id",
                                         "spotify_client_secret", "spotify_redirect_uri",
                                         "elevenlabs_api_key", "google_maps_key",
-                                        "tavily_api_key")
+                                        "tavily_api_key", "keenable_api_key")
                    if k in data}
     if key_updates:
         set_api_keys(key_updates)
     # Settings ▸ API Keys ▸ Remove. Only the key names above can be removed.
-    removable = llm_keys | {"elevenlabs_api_key", "google_maps_key", "tavily_api_key"}
+    removable = llm_keys | {"elevenlabs_api_key", "google_maps_key", "tavily_api_key",
+                            "keenable_api_key"}
     remove = [k for k in (data.get("remove_keys") or []) if k in removable]
     if remove:
         from llm.groq_bridge import remove_api_keys

@@ -206,16 +206,25 @@ async def aclose_http() -> None:
     _http_client = None
 
 
-def _is_reasoning_model(model: str) -> bool:
-    """Only gpt-oss-* are reasoning models that accept `reasoning_effort`.
-    Sending it to others (e.g. Llama) now returns HTTP 400, so gate on this."""
-    return "gpt-oss" in (model or "").lower()
+def _reasoning_effort(model: str) -> "str | None":
+    """The least thinking Groq accepts for `model`, or None to leave the field out
+    (a plain Llama 400s on it). gpt-oss takes low|medium|high and has no off, so
+    "low". Groq's Qwen 3 takes "none" (no thinking at all) — qwen3-32b knew only
+    none|default, so "low" risked a 400; without the field it thinks by default and
+    writes <think> into the reply."""
+    m = (model or "").lower()
+    if "gpt-oss" in m:
+        return _REASONING_EFFORT
+    if "qwen3" in m:
+        return "none"
+    return None
 
 
 def _add_reasoning(payload: dict) -> dict:
     """Attach reasoning_effort only when the selected model supports it."""
-    if _is_reasoning_model(payload.get("model", "")):
-        payload["reasoning_effort"] = _REASONING_EFFORT
+    effort = _reasoning_effort(payload.get("model", ""))
+    if effort:
+        payload["reasoning_effort"] = effort
     return payload
 
 # Shared voice + a dense capability map. The old prompt was ~4k tokens of essays
@@ -1996,6 +2005,7 @@ def get_sysinfo() -> dict:
         "has_elevenlabs_key": bool(app_secrets.get("elevenlabs_api_key")),
         "has_google_maps_key": bool(app_secrets.get("google_maps_key")),
         "has_tavily_key": bool(app_secrets.get("tavily_api_key")),
+        "has_keenable_key": bool(app_secrets.get("keenable_api_key")),
         "places_source": _places_source(),
         "storage_dir": str(storage.get_root()),
         "storage_configured": storage.is_configured(),
@@ -2810,8 +2820,9 @@ _GROUNDING_SYSTEM = (
 
 
 def web_search_available() -> bool:
-    """Web search needs a Gemini path (Vertex ADC or a Gemini key) or a Tavily key."""
-    return bool(vertex_auth.enabled() or _gemini_key or app_secrets.get("tavily_api_key"))
+    """Web search needs a Gemini path (Vertex ADC or a Gemini key) or a backup key."""
+    return bool(vertex_auth.enabled() or _gemini_key
+                or any(app_secrets.get(b[1]) for b in _SEARCH_BACKUPS))
 
 
 # Google Search grounding is "not available" on the free tier for every Gemini 3.x
@@ -2847,17 +2858,29 @@ async def _grounded(msgs: list) -> "tuple[str, list, list, str]":
     return "", [], [], last
 
 
-async def _tavily(query: str) -> "tuple[bool, str, list]":
-    """The web search backup: Tavily's own answer plus its top snippets, tried with
-    each key in turn. (ok, text, sources)."""
+# The web search backups, tried in this order only when grounding can't answer:
+# (name, secret, url, headers for a key, request fields). Keenable sends Tavily's
+# reply shape with the hit text in `snippet` and no answer of its own. Keenable logs
+# searches under its default data policy (Settings ▸ API Keys says so).
+_SEARCH_BACKUPS = (
+    ("Tavily", "tavily_api_key", "https://api.tavily.com/search",
+     lambda key: {"Authorization": f"Bearer {key}"},
+     {"search_depth": "basic", "max_results": 5, "include_answer": True}),
+    ("Keenable", "keenable_api_key", "https://api.keenable.ai/v1/search",
+     lambda key: {"X-API-Key": key, "X-Keenable-Title": "JARVIS"},
+     {"max_results": 5}),
+)
+
+
+async def _backup_search(secret: str, url: str, headers, fields: dict,
+                         query: str) -> "tuple[bool, str, list]":
+    """One search backup: its own answer, else its top hit's text, tried with each
+    key in turn. (ok, text, sources)."""
     last = "no key"
-    for key in app_secrets.get_list("tavily_api_key"):
+    for key in app_secrets.get_list(secret):
         try:
-            resp = await _client().post(
-                "https://api.tavily.com/search", timeout=15.0,
-                headers={"Authorization": f"Bearer {key}"},
-                json={"query": query, "search_depth": "basic", "max_results": 5,
-                      "include_answer": True})
+            resp = await _client().post(url, timeout=15.0, headers=headers(key),
+                                        json={"query": query, **fields})
             if resp.status_code != 200:
                 last = f"HTTP {resp.status_code}"
                 continue
@@ -2865,16 +2888,17 @@ async def _tavily(query: str) -> "tuple[bool, str, list]":
         except Exception as exc:  # noqa: BLE001 — transport/parse: try the next key
             last = type(exc).__name__
             continue
-        results = [r for r in data.get("results") or [] if r.get("content") or r.get("title")]
+        hits = [(r, (r.get("content") or r.get("snippet") or "").strip())
+                for r in data.get("results") or [] if isinstance(r, dict)]
+        hits = [(r, t) for r, t in hits if t or r.get("title")]
         # Spoken as it is (main._handle_web_search), so the short answer, not snippets.
-        text = (data.get("answer") or "").strip() or \
-            next((r["content"].strip() for r in results if r.get("content")), "")
+        text = (data.get("answer") or "").strip() or next((t for _, t in hits if t), "")
         if not text:
             return False, "no results", []
         if len(text) > 400:
             text = text[:400].rsplit(" ", 1)[0] + "…"
         return True, text, [{"title": r.get("title") or r["url"], "uri": r["url"]}
-                            for r in results if r.get("url")]
+                            for r, _ in hits if r.get("url")]
     return False, last, []
 
 
@@ -2891,7 +2915,7 @@ async def web_answer(query: str) -> "tuple[bool, str, list]":
         return False, "What should I look up, sir?", []
     if not web_search_available():
         return (False, "Live web search needs Gemini, sir — sign in with Google Cloud "
-                "(Vertex) or add a Gemini key in Settings (or a Tavily key as a backup), "
+                "(Vertex) or add a Gemini key in Settings (or a Tavily or Keenable key as a backup), "
                 "and I'll pull it straight from the web.", [])
     model = GROUNDING_MODELS[0]
     # Tell the model TODAY so "best/top/latest/current" questions return the newest
@@ -2937,14 +2961,22 @@ async def web_answer(query: str) -> "tuple[bool, str, list]":
             print(f"[WebSearch] grounded on: {queries}", flush=True)
         return True, text, sources
     # Grounding couldn't answer (no Gemini key, every route spent — it shares the
-    # quota chat uses — or an empty reply). Tavily answers only then.
-    if app_secrets.get("tavily_api_key"):
-        print(f"[WebSearch] grounding failed ({err}); trying Tavily", flush=True)
-        ok, backup, sources = await _tavily(query)
+    # quota chat uses — or an empty reply). The backups answer only then.
+    names, whys = [], []
+    for name, secret, url, headers, fields in _SEARCH_BACKUPS:
+        if not app_secrets.get(secret):
+            continue
+        print(f"[WebSearch] grounding failed ({err}); trying {name}", flush=True)
+        ok, backup, sources = await _backup_search(secret, url, headers, fields, query)
         if ok:
             return True, backup, sources
+        names.append(name)
+        whys.append(backup)
+    if names:
+        backups = "backups" if len(names) > 1 else "backup"
         return (False, f"I couldn't search the web just now, sir: Google search failed "
-                f"({err}) and the Tavily backup failed too ({backup}).", [])
+                f"({err}) and the {' and '.join(names)} {backups} failed too "
+                f"({'; '.join(whys)}).", [])
     if err == "an empty reply":
         return False, "I couldn't find a clear answer to that just now, sir.", []
     return False, f"I couldn't search the web just now, sir (Google search: {err}).", []

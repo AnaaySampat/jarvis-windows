@@ -89,6 +89,45 @@ class WebSearchTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(ok)
         self.assertIn("Tavily backup failed too (HTTP 401)", text)
 
+    async def test_keenable_answers_after_tavily(self):
+        self.secrets["tavily_api_key"] = "tvly-1"
+        self.secrets["keenable_api_key"] = "kn-1"
+        posted = []
+
+        class FakeClient:
+            async def post(self, url, **kw):
+                posted.append((url, kw["headers"].get("X-API-Key"), kw["json"]))
+                if "tavily" in url:
+                    return _Resp(432, {})
+                # Keenable: no answer of its own, the hit text in `snippet`.
+                return _Resp(200, {"results": [
+                    {"title": "", "url": "https://ex.com/b", "snippet": ""},
+                    {"title": "Final report", "url": "https://ex.com/a",
+                     "snippet": "Spain beat England 2-1.", "description": ""}]})
+
+        errs = [gemini_bridge.GeminiError("x", status=429)] * 3
+        with self._grounded(list(errs)), mock.patch.object(gb, "_client", FakeClient):
+            ok, text, sources = await gb.web_answer("who won")
+        self.assertEqual((ok, text), (True, "Spain beat England 2-1."))
+        self.assertEqual([u for u, _, _ in posted],
+                         ["https://api.tavily.com/search", "https://api.keenable.ai/v1/search"])
+        self.assertEqual(posted[1][1:], ("kn-1", {"query": "who won", "max_results": 5}))
+        self.assertEqual(sources, [{"title": "Final report", "uri": "https://ex.com/a"}])
+
+    async def test_every_backup_failing_names_each(self):
+        self.secrets["tavily_api_key"] = "tvly-1"
+        self.secrets["keenable_api_key"] = "kn-1"
+
+        class Down:
+            async def post(self, url, **kw):
+                return _Resp(401 if "tavily" in url else 200, {"results": []})
+
+        with self._grounded([gemini_bridge.GeminiError("x", status=429)] * 3), \
+             mock.patch.object(gb, "_client", Down):
+            ok, text, _ = await gb.web_answer("anything")
+        self.assertFalse(ok)
+        self.assertIn("Tavily and Keenable backups failed too (HTTP 401; no results)", text)
+
 
 if __name__ == "__main__":
     unittest.main()

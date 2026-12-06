@@ -148,6 +148,14 @@ class RoutingWireTests(unittest.TestCase):
                 quota.Route("groq", "openai/gpt-oss-20b", 0), [], 100, 0.2, False)
             self.assertEqual((body["max_completion_tokens"], body["reasoning_effort"]),
                              (100, gb._REASONING_EFFORT))
+            # Groq's Qwen 3 takes none|default (no "low" on qwen3-32b): thinking off.
+            for qwen in ("qwen/qwen3-32b", "qwen3.8-27b"):
+                _, _, body = gb._openai_request(
+                    quota.Route("groq", qwen, 0), [], 100, 0.2, False)
+                self.assertEqual(body["reasoning_effort"], "none")
+            _, _, body = gb._openai_request(
+                quota.Route("groq", "llama-3.3-70b-versatile", 0), [], 100, 0.2, False)
+            self.assertNotIn("reasoning_effort", body)                          # Llama 400s on it
 
 
 class LadderIntegrationTests(unittest.TestCase):
