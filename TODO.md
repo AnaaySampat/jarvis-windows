@@ -1,5 +1,39 @@
 # Windows version — to-do
 
+## 0. 2026-12-06 catch-up with the phone (3.0, 3.1) — built, unit-tested, not yet run live
+
+Branch `feat/phone-catchup-2026-12-06`. Backend `python -m unittest` → **780**; GUI
+`npm test` 158, `npm run lint` 0 errors / 26 warnings, `npm run build`. Checked against
+real models from a script: a streamed answer cut by STOP (26 ms after the first chunk,
+nothing left running) and one document artifact written (fell past a 503 and a 429,
+25.7 s). Nothing below has been run in the app.
+
+- [ ] **One-step commands**: "what time is it", "volume 30", "turn it down", "set a timer
+  for 2 minutes", "lock the screen", "open notepad": each answers at once with no model
+  call (no `[Route]` line in the log). "open notepad and set volume to 20" runs both;
+  with a TV paired, "turn it down" still goes to the model.
+- [ ] **Learned phrasings**: say something new that the model answers with one command
+  (e.g. "make it quieter") twice → the third time it runs directly; Memory ▸ Learned
+  phrasings lists it and Forget removes it.
+- [ ] **STOP mid-answer**: a long answer, STOP during the first words → the voice and the
+  text stop at once, the chat shows what came, or "Stopped." if nothing did.
+- [ ] **Chat**: a reply with a ```html block → Copy, and Preview opens it in the default
+  browser; `inline code`; "what's the integral of x squared" draws the TeX and the voice
+  says it in words and skips code; scroll up while a reply streams → it stays put,
+  Jump to latest brings it back.
+- [ ] **Artifacts**: "make me a tip calculator page" → a card with Open; Run in browser
+  works; "make the button green" changes it (a version appears under *N earlier*,
+  Restore brings the old one back); a document's Save as PDF opens the print dialog;
+  Edit → Save keeps the old text as a version; STOP while it's being written says it
+  stopped and saves nothing. Palette ▸ Artifacts lists them.
+- [ ] **Reminders**: "remind me tomorrow at 9am to …" said in the evening rings tomorrow.
+- [ ] **Honesty**: a model reply like "Done, sir." to "pay the electricity bill" with no
+  tool call is caught.
+- [ ] **Search backups**: with Gemini grounding failing, Tavily then Keenable answer.
+
+Not ported: the phone's cache-stable system prompt (a speed change measured on the
+phone's routes only), and the 3D home and shader orb (the HUD stays, by choice).
+
 ## 0. 2026-10-21 — seeing what JARVIS does, connectors, the phone through the PC, agent mode
 
 Built and unit-tested here (backend `python -m unittest` → **508**, the Windows-only
