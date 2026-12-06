@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inlineMarkdownSegments, plainPreview, splitMarkdownTables } from "./markdown";
+import { inlineMarkdownSegments, isPreviewableCode, plainPreview, previewPage, splitCodeFences, splitMarkdownTables } from "./markdown";
 
 describe("inlineMarkdownSegments", () => {
   it("splits bold and bold italic, leaving single asterisks alone", () => {
@@ -47,5 +47,57 @@ describe("plainPreview", () => {
     expect(plainPreview("```chart\n{}\n```")).toBe("");
     expect(plainPreview("| a |\n|---|")).toBe("");
     expect(plainPreview(undefined)).toBe("");
+  });
+});
+
+// The phone's cases (brain/formatting.test.ts, 3.1).
+describe("inline code and math", () => {
+  it("keeps code literal and finds TeX, leaving prices alone", () => {
+    expect(inlineMarkdownSegments("run `__init__` with $PATH")).toEqual([
+      { kind: "text", content: "run " },
+      { kind: "code", content: "__init__" },
+      { kind: "text", content: " with $PATH" },
+    ]);
+    expect(inlineMarkdownSegments("It costs $5 and $10.")).toEqual([
+      { kind: "text", content: "It costs $5 and $10." },
+    ]);
+    expect(inlineMarkdownSegments("$$\\frac{a}{b}$$")).toEqual([
+      { kind: "math", content: "\\frac{a}{b}", display: true, source: "$$\\frac{a}{b}$$" },
+    ]);
+  });
+
+  it("keeps bold around math, and TeX underscores out of the emphasis parse", () => {
+    expect(inlineMarkdownSegments("**so $x$ is**")).toEqual([
+      { kind: "bold", content: "so " },
+      { kind: "math", content: "x", display: false, source: "$x$" },
+      { kind: "bold", content: " is" },
+    ]);
+    expect(inlineMarkdownSegments("$a__1 + b__2$")).toEqual([
+      { kind: "math", content: "a__1 + b__2", display: false, source: "$a__1 + b__2$" },
+    ]);
+  });
+});
+
+describe("code blocks", () => {
+  it("splits fenced blocks out with their language", () => {
+    expect(splitCodeFences("Here:\n```HTML\n<h1>Hi</h1>\n```\nand ```inline``` text\n~~~\nx\n~~~")).toEqual([
+      { kind: "text", content: "Here:" },
+      { kind: "code", lang: "html", content: "<h1>Hi</h1>" },
+      { kind: "text", content: "and ```inline``` text" },
+      { kind: "code", lang: "", content: "x" },
+    ]);
+    expect(splitCodeFences("```js\nlet a = 1;")).toEqual([{ kind: "code", lang: "js", content: "let a = 1;" }]);
+  });
+
+  it("previews HTML and SVG only, with the reply's CSS and JS folded in", () => {
+    expect(isPreviewableCode("html", "<p>x</p>")).toBe(true);
+    expect(isPreviewableCode("", "<!DOCTYPE html><p>x</p>")).toBe(true);
+    expect(isPreviewableCode("js", "alert(1)")).toBe(false);
+    const page = previewPage("<html><head></head><body><p>x</p></body></html>", [
+      { kind: "code", lang: "css", content: "p{color:red}" },
+      { kind: "code", lang: "js", content: "let s='</script>'" },
+    ]);
+    expect(page).toContain("<style>\np{color:red}\n</style></head>");
+    expect(page).toContain("let s='<\\/script>'\n</script></body>");
   });
 });

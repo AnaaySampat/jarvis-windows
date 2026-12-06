@@ -145,6 +145,7 @@ export function JarvisHUD({
   taskTier = "auto",            // the saved model level (chat picker ↔ Settings)
   onTaskTier,
   runAction,
+  onPreview,
   onSaveDirs,
   // conversation history ("Recents")
   conversations = [],
@@ -329,7 +330,7 @@ export function JarvisHUD({
       <ChatOverlay
         open={chatOpen} onClose={() => setChatOpen(false)}
         status={status} messages={messages} onSend={onSend} onStop={onStop} onReset={onReset}
-        onUpload={onUpload} taskModelTiers={taskModelTiers} runAction={runAction} onNotify={onNotify}
+        onUpload={onUpload} taskModelTiers={taskModelTiers} runAction={runAction} onPreview={onPreview} onNotify={onNotify}
         taskTier={taskTier} onTaskTier={onTaskTier}
         agentMode={agentMode} activeAgent={activeAgent} onPickAgent={onPickAgent}
         conversations={conversations} onNewChat={onNewChat}

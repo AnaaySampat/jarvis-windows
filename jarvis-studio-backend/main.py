@@ -146,6 +146,7 @@ from transcription.whisper_transcriber import (
 )
 from wake_word.capture import command_after_wake, is_noise as is_noise_transcript
 from tts.tts_engine import TTSEngine
+from tts.speech_text import without_code
 import telemetry
 import weather as weather_mod
 
@@ -1787,7 +1788,9 @@ def _strip_reasoning(text: str, quote_only: bool = False) -> str:
 
 def _complete_sentences(text: str, start: int):
     """Return (new complete sentences after `start`, new cursor). A sentence is
-    complete once it ends in . ! ? (or a newline) — so we can speak it early."""
+    complete once it ends in . ! ? (or a newline) — so we can speak it early.
+    Callers pass the reply without its code (speech_text.without_code), which keeps
+    every other character where it was, so the cursor stays valid as code streams."""
     seg = text[start:]
     out, last = [], 0
     for m in re.finditer(r"[.!?]+(?=\s)|\n+", seg):
@@ -2228,7 +2231,7 @@ async def _stream_and_speak(prompt: str, record_history: bool = True,
             disp = _display_text(full_raw)
             await emit("stream_delta", {"sid": sid, "text": disp})
             if speak_ok:
-                sentences, cursor = _complete_sentences(disp, cursor)
+                sentences, cursor = _complete_sentences(without_code(disp), cursor)
                 for s in sentences:
                     await _enqueue(s)
 
@@ -2241,7 +2244,7 @@ async def _stream_and_speak(prompt: str, record_history: bool = True,
         if leaky:
             await emit("stream_delta", {"sid": sid, "text": clean})
         if speak_ok and not _interrupted():
-            tail = (clean if leaky else disp[cursor:]).strip()
+            tail = (clean if leaky else without_code(disp)[cursor:]).strip()
             if tail:
                 await _enqueue(tail)
         await emit("response_end", {"sid": sid, "text": clean, "actions": []})
@@ -3268,7 +3271,7 @@ async def _chat_turn(text: str, task_tier: str, agent: str = "chat",
             disp = _display_text(full_raw)
             await emit("stream_delta", {"sid": sid, "text": disp})
             if speak_ok:
-                sentences, cursor = _complete_sentences(disp, cursor)
+                sentences, cursor = _complete_sentences(without_code(disp), cursor)
                 for s in sentences:
                     await _enqueue(s)
 
@@ -3344,7 +3347,7 @@ async def _chat_turn(text: str, task_tier: str, agent: str = "chat",
         print(f"\n[Jarvis] {clean}\n")
 
         if speak_ok:
-            tail = (clean if leaky else _display_text(full_raw)[cursor:]).strip()
+            tail = (clean if leaky else without_code(_display_text(full_raw))[cursor:]).strip()
             if tail:
                 await _enqueue(tail)
             err_brief = "" if _failure_feeds(immediate) \
@@ -4632,6 +4635,35 @@ async def handle_memory_forget(data) -> None:
     await _emit_memory()
 
 
+def _write_preview(html: str) -> "Path":
+    """The page a chat code block's Preview opens, as a file in the temp folder (named by
+    its content, so previewing it again reuses the file)."""
+    import hashlib
+    import tempfile
+    from pathlib import Path
+    folder = Path(tempfile.gettempdir()) / "jarvis-previews"
+    folder.mkdir(exist_ok=True)
+    path = folder / f"{hashlib.sha1(html.encode('utf-8')).hexdigest()[:16]}.html"
+    path.write_text(html, encoding="utf-8")
+    return path
+
+
+async def handle_preview_html(data) -> None:
+    """Chat ▸ code block ▸ Preview: the page in the default browser, never in the HUD's
+    WebView, which can talk to this backend (the phone opens it in a sealed viewer for
+    the same reason). Not on the remote allowlist: only this PC's own HUD sends it."""
+    import webbrowser
+    html = str((data or {}).get("html") or "")
+    if not html.strip():
+        return
+    try:
+        path = _write_preview(html)
+        if not webbrowser.open(path.as_uri()):
+            raise OSError("no browser answered")
+    except Exception as exc:  # noqa: BLE001
+        await emit("warning", f"The preview didn't open: {exc}")
+
+
 async def handle_routine_save(data) -> None:
     """Memory ▸ Routines ▸ Add / Edit. The result line goes back to the form."""
     d = data or {}
@@ -5543,6 +5575,7 @@ async def main(use_text: bool) -> None:
     register_handler("memory.sync", handle_memory_sync)
     register_handler("memory_remember", handle_memory_remember)
     register_handler("memory_forget", handle_memory_forget)
+    register_handler("preview_html", handle_preview_html)
     # Android TV setup — local HUD only (host-configuring, never on the remote allowlist).
     register_handler("tv.state", handle_tv_state)
     register_handler("tv.pair", handle_tv_pair)

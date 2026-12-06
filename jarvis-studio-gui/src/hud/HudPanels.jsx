@@ -660,7 +660,7 @@ function AgentMessage({ m }) {
   );
 }
 
-const ChatMessage = memo(function ChatMessage({ m, runAction, onCopy }) {
+const ChatMessage = memo(function ChatMessage({ m, runAction, onCopy, onPreview }) {
   if (m.role === "agents") return <AgentMessage m={m} />;
   const mine = m.role === "user";
   return (
@@ -669,7 +669,7 @@ const ChatMessage = memo(function ChatMessage({ m, runAction, onCopy }) {
       <div className="cmsg-bubble">
         {mine
           ? m.text
-          : <ResponseRenderer text={m.text} actions={m.actions} runAction={runAction} />}
+          : <ResponseRenderer text={m.text} actions={m.actions} runAction={runAction} onPreview={onPreview} />}
       </div>
       {!mine && !m.streaming && m.text && onCopy && (
         <button type="button" className="cmsg-copy" onClick={() => onCopy(m.text)} aria-label="Copy reply" title="Copy reply">
@@ -702,7 +702,7 @@ const CHAT_STARTERS = [
   "What can you do?",
 ];
 
-export function ChatOverlay({ open, onClose, status, messages = [], onSend, onStop, onReset, onUpload, runAction,
+export function ChatOverlay({ open, onClose, status, messages = [], onSend, onStop, onReset, onUpload, runAction, onPreview,
                               conversations = [], onNewChat, onOpenConversation, onDeleteConversation,
                               onRefreshConversations, onClearConversations, taskModelTiers = [], onNotify,
                               taskTier = "auto", onTaskTier,
@@ -713,6 +713,9 @@ export function ChatOverlay({ open, onClose, status, messages = [], onSend, onSt
   const [confirmClear, setConfirmClear] = useState(false);
   const [confirmDel, setConfirmDel] = useState(null);   // id awaiting its confirming second click
   const bodyRef = useRef(null);
+  // Following the newest message: true while the log is scrolled to its end. Scrolled up
+  // to read, new words don't pull the log away; "Jump to latest" brings it back.
+  const [following, setFollowing] = useState(true);
   const fileRef = useRef(null);
   const inputRef = useRef(null);
   // The level is saved (shared with Settings ▸ AI); "auto" goes out as "" = the saved one.
@@ -751,10 +754,18 @@ export function ChatOverlay({ open, onClose, status, messages = [], onSend, onSt
     e.target.value = ""; // allow re-selecting the same file
   };
 
-  // Auto-scroll to the newest message / typing indicator.
+  // Keep the newest message / typing indicator in view, unless scrolled up to read.
   useEffect(() => {
-    if (bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
-  }, [messages, status, open]);
+    if (following && bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
+  }, [messages, status, open, following]);
+  // Asking something (typed or spoken), or opening the panel, follows the answer again.
+  const followKey = `${messages.filter((m) => m.role === "user").length}:${open}`;
+  const [seenKey, setSeenKey] = useState(followKey);
+  if (seenKey !== followKey) { setSeenKey(followKey); setFollowing(true); }
+  const onScroll = (e) => {
+    const el = e.currentTarget;
+    setFollowing(el.scrollHeight - el.scrollTop - el.clientHeight < 48);
+  };
 
   // Ready to type as soon as the panel slides in.
   useEffect(() => {
@@ -863,7 +874,7 @@ export function ChatOverlay({ open, onClose, status, messages = [], onSend, onSt
             ))}
           </div>
         </div>
-        <div className="chatov-body" ref={bodyRef}>
+        <div className="chatov-body" ref={bodyRef} onScroll={onScroll}>
           {messages.length === 0 && (
             <div className="chat-start">
               <div className="chat-start-hi">Standing by, sir.</div>
@@ -878,13 +889,18 @@ export function ChatOverlay({ open, onClose, status, messages = [], onSend, onSt
             </div>
           )}
           {messages.map((m) => (
-            <ChatMessage key={m.id} m={m} runAction={runAction} onCopy={copy} />
+            <ChatMessage key={m.id} m={m} runAction={runAction} onCopy={copy} onPreview={onPreview} />
           ))}
           {status === "thinking" && (
             <div className="cmsg cmsg--jarvis"><span className="cmsg-role">JARVIS</span>
               <div className="cmsg-bubble cmsg-typing"><i /><i /><i /></div></div>
           )}
         </div>
+        {!following && messages.length > 0 && (
+          <button type="button" className="chatov-latest" onClick={() => setFollowing(true)}>
+            <Icon name="chevDown" size={14} />Jump to latest
+          </button>
+        )}
         <div className="chatov-compose">
           {agentMode && <AgentRow active={activeAgent} onPick={onPickAgent} />}
           <div className="chatov-input">

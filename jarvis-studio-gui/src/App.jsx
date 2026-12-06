@@ -201,6 +201,8 @@ export default function App() {
 
   // Save the read-only-terminal directory allowlist (Skills panel + Settings).
   const saveDirs = useCallback((dirs) => sendConfig({ allowed_dirs: dirs }), [sendConfig]);
+  // Chat ▸ code block ▸ Preview: the backend opens the page in the default browser.
+  const previewHtml = useCallback((html) => wsSend({ type: "preview_html", data: { html } }), [wsSend]);
 
   // ── Precise location for accurate weather + distances (browser GPS → backend) ─
   // enableHighAccuracy:true asks Windows for WiFi-based positioning (~tens–hundreds
@@ -578,6 +580,7 @@ export default function App() {
           taskTier={sysInfo.task_tier || "auto"}
           onTaskTier={(t) => sendConfig({ task_tier: t === "auto" ? "" : t })}
           runAction={runAction}
+          onPreview={previewHtml}
           onSaveDirs={saveDirs}
           conversations={conversations}
           onNewChat={newConversation}

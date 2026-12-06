@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { lazy, Suspense, useMemo } from "react";
 import {
   BarChart, Bar,
   LineChart, Line,
@@ -7,7 +7,11 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, Legend,
   ResponsiveContainer,
 } from "recharts";
-import { inlineMarkdownSegments, splitMarkdownTables } from "../utils/markdown";
+import { inlineMarkdownSegments, splitCodeFences, splitMarkdownTables } from "../utils/markdown";
+import CodeBlock from "./CodeBlock";
+
+// KaTeX loads the first time a reply has math in it, not at startup.
+const MathTex = lazy(() => import("./MathTex"));
 
 const COLORS = ["#8b5cf6", "#3b82f6", "#06b6d4", "#10b981", "#f59e0b", "#ef4444", "#ec4899"];
 const TOOLTIP_STYLE = { background: "#171723", border: "1px solid #2d2d3d", borderRadius: 10, fontSize: 12 };
@@ -329,15 +333,35 @@ function ActionCard({ results, runAction }) {
   );
 }
 
-/* ── Plain text: **bold** and pipe tables ─────────────────────────────────── */
+/* ── Plain text: **bold**, `code`, TeX math, pipe tables, fenced code ─────── */
 function InlineText({ text }) {
-  return inlineMarkdownSegments(text).map((s, i) =>
-    s.kind === "text" ? s.content
-      : s.kind === "bold" ? <strong key={i}>{s.content}</strong>
-      : <strong key={i}><em>{s.content}</em></strong>);
+  const parts = inlineMarkdownSegments(text);
+  return parts.map((s, i) => {
+    if (s.kind === "math") {
+      return (
+        <Suspense key={i} fallback={<code className="math-raw">{s.source}</code>}>
+          <MathTex tex={s.content} display={s.display} source={s.source} />
+        </Suspense>
+      );
+    }
+    if (s.kind === "code") return <code key={i} className="md-code">{s.content}</code>;
+    if (s.kind === "bold") return <strong key={i}>{s.content}</strong>;
+    if (s.kind === "boldItalic") return <strong key={i}><em>{s.content}</em></strong>;
+    // Display math is a block of its own: the blank lines around it would only add space.
+    let content = s.content;
+    if (parts[i + 1]?.display) content = content.replace(/\s+$/, "");
+    if (parts[i - 1]?.display) content = content.replace(/^\s+/, "");
+    return content;
+  });
 }
 
-function TextBlock({ content }) {
+function TextBlock({ content, siblings, onPreview }) {
+  return splitCodeFences(content).map((fb, k) => fb.kind === "code"
+    ? <CodeBlock key={`c${k}`} lang={fb.lang} code={fb.content} siblings={siblings} onPreview={onPreview} />
+    : <ProseBlock key={`p${k}`} content={fb.content} />);
+}
+
+function ProseBlock({ content }) {
   return splitMarkdownTables(content).map((b, i) =>
     b.kind === "text" ? (
       <p key={i} className="chat-text"><InlineText text={b.content} /></p>
@@ -385,17 +409,20 @@ function parseSegments(text) {
 // Block kind → renderer. Non-chart blocks ignore the extra tagHead prop.
 const BLOCKS = { CHART: ChartBlock, TABLE: TableBlock, SCHEDULE: ScheduleBlock, FLOWCHART: FlowchartBlock };
 
-export default function ResponseRenderer({ text, actions, runAction }) {
+export default function ResponseRenderer({ text, actions, runAction, onPreview }) {
   // Memoize the parse so a finalized bubble doesn't re-scan its text on every
   // re-render driven by another message still streaming.
   const segments = useMemo(() => parseSegments(text), [text]);
+  // Every code block in the reply: an HTML preview takes in the CSS and JS written beside it.
+  const fenced = useMemo(() => segments.filter((s) => s.kind === "text")
+    .flatMap((s) => splitCodeFences(s.content)), [segments]);
 
   return (
     <div className="resp-renderer">
       {segments.map((seg, i) => {
         const Block = BLOCKS[seg.kind];
         if (Block) return <Block key={i} tagHead={seg.tagHead} body={seg.content} />;
-        return <TextBlock key={i} content={seg.content} />;
+        return <TextBlock key={i} content={seg.content} siblings={fenced} onPreview={onPreview} />;
       })}
       {actions?.length > 0 && <ActionCard results={actions} runAction={runAction} />}
     </div>

@@ -437,6 +437,34 @@
   font-family: var(--body); font-size: 11.5px; color: var(--txt-3); transition: opacity .15s, color .15s, border-color .15s; }
 .cmsg:hover .cmsg-copy, .cmsg-copy:focus-visible { opacity: 1; }
 .cmsg-copy:hover, .cmsg-copy:focus-visible { color: var(--txt); border-color: var(--line); outline: none; }
+/* Jump to latest: sits over the end of the log while it's scrolled up to read. */
+.chatov-latest { align-self: center; position: relative; z-index: 2; margin-top: -46px; margin-bottom: 12px;
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 16px; cursor: pointer;
+  font-family: var(--body); font-size: 12.5px; color: var(--txt); background: #141a22;
+  border: 1px solid color-mix(in oklab, var(--ac) 40%, transparent); box-shadow: 0 6px 20px rgba(0,0,0,0.5); }
+.chatov-latest svg { color: var(--ac); }
+.chatov-latest:hover, .chatov-latest:focus-visible { border-color: var(--ac); outline: none; }
+/* Code in replies: inline `code`, fenced blocks with Copy / Preview, TeX math. */
+.md-code { font-family: var(--mono); font-size: 0.88em; padding: 1px 5px; border-radius: 4px;
+  background: rgba(255,255,255,0.06); border: 1px solid var(--line); white-space: pre-wrap; }
+.code-block { margin: 8px 0; border: 1px solid var(--line); border-radius: 8px; background: #0a0d12; overflow: hidden; }
+.code-block__bar { display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 12px;
+  border-bottom: 1px solid var(--line); background: rgba(255,255,255,0.03); }
+.code-block__lang { flex: 1; font-family: var(--mono); font-size: 11px; color: var(--txt-3); text-transform: lowercase; }
+.code-block__btn { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 6px; cursor: pointer;
+  font-family: var(--body); font-size: 11.5px; color: var(--txt-2); background: none; border: 1px solid transparent; }
+.code-block__btn:hover, .code-block__btn:focus-visible { color: var(--txt); border-color: var(--line); outline: none; }
+.code-block__btn--go { color: var(--ac); }
+.code-block pre { margin: 0; padding: 10px 12px; overflow-x: auto; max-height: 420px; }
+.code-block code { font-family: var(--mono); font-size: 12.5px; line-height: 1.55; color: var(--txt); white-space: pre; }
+.code-block__note { margin: 0; padding: 4px 12px 6px; font-size: 11.5px; color: var(--txt-3); }
+.tok-c { color: #6b7a8c; font-style: italic; }
+.tok-s { color: #9be29b; }
+.tok-n { color: var(--amber); }
+.tok-k { color: #c7a6ff; }
+.tok-f { color: var(--ac); }
+.math--display { display: block; overflow-x: auto; overflow-y: hidden; margin: 6px 0; }
+.math-raw { font-family: var(--mono); font-size: 0.9em; color: var(--txt-2); }
 .chatov-hd-btns .x-btn { width: 34px; height: 34px; }
 .chatov-compose { border-top: 1px solid color-mix(in oklab, var(--ac) 18%, transparent); padding: 14px 18px 12px;
   display: flex; flex-direction: column; gap: 8px; }
