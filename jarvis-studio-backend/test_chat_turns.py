@@ -344,6 +344,17 @@ class StopTests(unittest.IsolatedAsyncioTestCase):
         await self._collect(main._until_stopped(model()), got)
         self.assertEqual(got, [("", "0"), ("", "1"), ("", "2")])
 
+    async def test_a_failing_model_still_raises_to_the_turn(self):
+        main._interrupt = asyncio.Event()
+
+        async def broken():
+            yield "", "a"
+            raise RuntimeError("every route failed")
+        got = []
+        with self.assertRaisesRegex(RuntimeError, "every route failed"):
+            await self._collect(main._until_stopped(broken()), got)
+        self.assertEqual(got, [("", "a")])
+
     async def _collect(self, stream, into):
         async for item in stream:
             into.append(item)
