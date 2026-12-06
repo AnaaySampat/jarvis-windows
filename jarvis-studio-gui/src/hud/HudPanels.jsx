@@ -660,13 +660,17 @@ function AgentMessage({ m }) {
   );
 }
 
-const ChatMessage = memo(function ChatMessage({ m, runAction, onCopy, onPreview, onOpenArtifact }) {
+// pos: "start" for the first of a run from one speaker (it gets the name and air
+// above it), "cont" for a follow-up, which tucks in under it. The phone's chat (3.1).
+const ChatMessage = memo(function ChatMessage({ m, pos = "start", runAction, onCopy, onPreview, onOpenArtifact }) {
   if (m.role === "agents") return <AgentMessage m={m} />;
   const mine = m.role === "user";
   return (
-    <div className={`cmsg cmsg--${mine ? "user" : "jarvis"}`}>
-      <span className="cmsg-role">{mine ? "You" : "JARVIS"}</span>
-      <div className="cmsg-bubble">
+    <div className={`cmsg cmsg--${mine ? "user" : "jarvis"} cmsg--${pos}`}>
+      {pos === "start" && (mine
+        ? <span className="cmsg-role">You</span>
+        : <span className="cmsg-role cmsg-who"><span className="cmsg-orb" aria-hidden />JARVIS</span>)}
+      <div className={`cmsg-bubble${m.streaming ? " cmsg-bubble--live" : ""}`}>
         {mine
           ? m.text
           : <ResponseRenderer text={m.text} actions={m.actions} runAction={runAction} onPreview={onPreview}
@@ -890,13 +894,16 @@ export function ChatOverlay({ open, onClose, status, messages = [], onSend, onSt
               </div>
             </div>
           )}
-          {messages.map((m) => (
-            <ChatMessage key={m.id} m={m} runAction={runAction} onCopy={copy} onPreview={onPreview}
-                         onOpenArtifact={onOpenArtifact} />
+          {messages.map((m, i) => (
+            <ChatMessage key={m.id} m={m} pos={messages[i - 1]?.role === m.role ? "cont" : "start"}
+                         runAction={runAction} onCopy={copy} onPreview={onPreview} onOpenArtifact={onOpenArtifact} />
           ))}
           {status === "thinking" && (
-            <div className="cmsg cmsg--jarvis"><span className="cmsg-role">JARVIS</span>
-              <div className="cmsg-bubble cmsg-typing"><i /><i /><i /></div></div>
+            <div className={`cmsg cmsg--jarvis cmsg--${messages.at(-1)?.role === "jarvis" ? "cont" : "start"}`}>
+              <div className="cmsg-typing" role="status">
+                <span className="cmsg-orb cmsg-orb--live" aria-hidden />Thinking<span className="cmsg-dots" aria-hidden><i /><i /><i /></span>
+              </div>
+            </div>
           )}
         </div>
         {!following && messages.length > 0 && (
