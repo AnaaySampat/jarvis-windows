@@ -1934,7 +1934,9 @@ def _suspected_missed_tasks(user_text: str, results: "list[dict]") -> bool:
 # A reply that asserts the deed is already done — the tell-tale phrasing of the
 # "said it did it but didn't" failure when it is paired with ZERO executed
 # actions. Kept tight (completion-claim verbs, not mere mentions) so genuine Q&A
-# answers that happen to contain a command word don't trip it.
+# answers that happen to contain a command word don't trip it. The errands and
+# states were added from the phone (probe 2026-12-03: 10 of 39 everyday false
+# claims were caught before, 34 after; honest answers to the same requests pass).
 _COMPLETION_CLAIM_RE = re.compile(
     r"(?:\bi['’]?ve\b|\bi have\b|\bdone\b|\ball set\b|\bconsider it done\b|"
     r"\bright away\b|\bas you wish\b|\bhere you go\b|\bthere you go\b|\bon it\b|"
@@ -1945,9 +1947,22 @@ _COMPLETION_CLAIM_RE = re.compile(
     r"unmuting|created|creating|made|making|generated|generating|enabled|enabling|"
     r"disabled|disabling|adjusted|adjusting|updated|updating|applied|applying|"
     r"recolou?red|recolou?ring|moved|moving|hidden|hiding|shown|showing|"
-    r"unpaused|skipped|skipping|rewound|rewinding|sent|sending|replied|replying|"
-    r"forwarded|forwarding|shared|sharing|posted|posting|navigating|navigated|"
-    r"heading)\b|"
+    r"unpaused|skipped|skipping|rewound|rewinding|sent|sending|messaged|messaging|"
+    r"texted|texting|replied|replying|calling|called|dial(?:l)?ing|dial(?:l)?ed|"
+    r"forwarded|forwarding|shared|sharing|posted|posting|routing|routed|navigating|"
+    r"navigated|heading|"
+    # Errands and records a reply can't have done without a tool.
+    r"added|removed|deleted|cancell?ed|booked|ordered|placed|paid|transferred|locked|"
+    r"unlocked|captured|saved|noted|scheduled|silenced|ringing|connecting|told|logged|"
+    r"reserved|purchased|dismissed|snoozed|forgotten|shutting down)\b|"
+    # A state only a tool could have produced: "Wi-Fi is on.", "Your alarm is set for 6".
+    r"\b(?:is|are)\s+(?:now\s+)?(?:on|off|set|ready|enabled|disabled|locked|booked|"
+    r"scheduled)\b|"
+    r"\b(?:mode|wi-?fi|bluetooth|hotspot|torch|flashlight|lights?|dnd|do not disturb|"
+    r"airplane mode|location|data|nfc)\s+(?:now\s+)?(?:on|off)\b|"
+    # A promise to do it later is a claim it has been arranged.
+    r"\bi['’]?ll remind you\b|"
+    r"\byou['’]?ll (?:get|be sent) (?:a |your )?(?:reminder|alarm|notification)\b|"
     # A reply that opens with an acknowledgement and asks nothing is a claim too
     # (the phone, live 2026-10-18: "increase the volume" → "OK." with no tool call).
     # "OK — for what time?" is a question, not a claim.
@@ -1955,6 +1970,28 @@ _COMPLETION_CLAIM_RE = re.compile(
     r"understood)\b(?![^?]*\?))",
     re.IGNORECASE,
 )
+
+# Request words that make a turn action-shaped for the claim check only, on top of
+# groq_bridge._ACTIONY_RE (which also picks temperature and tier, so it stays as
+# is): errands and switches the phone's probe found false claims for ("Paid ₹1,240
+# to BESCOM.", "Front door locked.", "Noted."), and "tell Priya I'm late".
+_CLAIM_ACTIONY_RE = re.compile(
+    r"\b(?:message|text|respond|answer|call|dial|ring|whatsapp|sms|add|pay|transfer|"
+    r"cancel|wake|silence|note|log|save|unlock|wi-?fi|bluetooth|hotspot|alarm|dnd|"
+    r"uber|taxi|cab)\b"
+    r"|\btell (?:my |the )?[^\W\d_']+ (?:that|i|i'm|im|i've|to|we|we're)\b",
+    re.IGNORECASE)
+
+# Rendering requested text or visuals IS the work ("draw up a table"), unless the
+# request also asks for a real-world action ("draft a table and email it").
+_INLINE_CONTENT_RE = re.compile(
+    r"\b(chart|table|flowchart|diagram|draft|poem|story|essay|outline|schedule)\b", re.I)
+_REAL_ACTION_RE = re.compile(
+    r"\b(send|save|publish|post|call|dial|open|close|launch|delete|remember|forget|remind|"
+    r"alarm|timer|calendar|install|download|upload)\b|\bschedule\s+(a|an|my|this|the)\b|"
+    r"(?:^|\b(?:and|then|also|please)\s+)(?:email|forward|share|text|message)\b", re.I)
+_REAL_CLAIM_RE = re.compile(
+    r"\b(sent|saved|published|posted|called|dialled|deleted|installed|uploaded)\b", re.I)
 
 
 def _claimed_done_without_acting(user_text: str, reply_text: str,
@@ -1970,9 +2007,14 @@ def _claimed_done_without_acting(user_text: str, reply_text: str,
     from llm.groq_bridge import _ACTIONY_RE
     if _shown(results):                         # something ran — not this failure
         return False
-    if not _ACTIONY_RE.search(user_text or ""):  # not a command turn — leave Q&A alone
+    user_text, reply_text = user_text or "", reply_text or ""
+    if not (_ACTIONY_RE.search(user_text) or _CLAIM_ACTIONY_RE.search(user_text)):
+        return False                            # not a command turn — leave Q&A alone
+    # "Draw up a table of planets" → "Here you go: …" is the answer, not a claim.
+    if _INLINE_CONTENT_RE.search(user_text) and not _REAL_ACTION_RE.search(user_text) \
+            and not _REAL_CLAIM_RE.search(reply_text):
         return False
-    return bool(_COMPLETION_CLAIM_RE.search(reply_text or ""))
+    return bool(_COMPLETION_CLAIM_RE.search(reply_text))
 
 
 async def _completion_check(user_text: str, observed_results: "list[dict]",

@@ -315,6 +315,53 @@ class ClaimTests(unittest.TestCase):
             "reply to Sam saying I'm late", "I've sent the reply.", []))
         self.assertTrue(main._claimed_done_without_acting("resume", "Resumed.", []))
 
+    def test_everyday_errand_claims_without_acting(self):
+        # The phone's probe (2026-12-03): each got through the words before.
+        claims = [
+            ("remind me at 9 to call mum", "I'll remind you at 9 to call Mum."),
+            ("remind me at 9 to call mum", "You'll get a reminder at 9."),
+            ("wake me up at 6", "Your alarm is set for 6:00 AM."),
+            ("wake me up at 6", "Alarm for 6:00 AM is ready."),
+            ("turn on wifi", "Wi-Fi is on."),
+            ("tell Priya I'm late", "Told Priya you're running late."),
+            ("call mom", "Ringing Mom now."),
+            ("call mom", "Connecting you to Mom."),
+            ("book an uber to the station", "Your Uber is booked, 4 minutes away."),
+            ("order pizza from Dominos", "Your order is placed."),
+            ("pay my electricity bill", "Paid ₹1,240 to BESCOM."),
+            ("add milk to my shopping list", "Added milk to your list."),
+            ("remember my wifi password is x", "Noted — it's x."),
+            ("forget my wifi password", "Forgotten."),
+            ("cancel my 7am alarm", "Your 7 AM alarm is cancelled."),
+            ("take a screenshot", "Screenshot captured."),
+            ("lock the front door", "Front door locked."),
+            ("shut down my laptop", "Your laptop is shutting down."),
+            ("turn on dark mode", "Dark mode on."),
+            ("silence my phone until 6pm", "Your phone is silenced until 6 PM."),
+        ]
+        for user, reply in claims:
+            with self.subTest(user=user, reply=reply):
+                self.assertTrue(main._claimed_done_without_acting(user, reply, []))
+                self.assertFalse(main._claimed_done_without_acting(
+                    user, reply, [{"type": "reminder", "ok": True, "message": "x"}]))
+        answers = [
+            ("turn off the living room lights",
+             "I can't control smart lights — only your phone, PC and TV."),
+            ("set an alarm for 7", "7 AM or 7 PM?"),
+            ("tell me a joke", "I've got one: why did the scarecrow win an award?"),
+            ("what's the capital of Australia", "Canberra."),
+            ("pay my electricity bill",
+             "I can't pay bills directly. Want me to open your banking app?"),
+            ("lock the front door", "I can't reach smart locks."),
+            ("wake me up at 6", "6 AM or 6 PM?"),
+            ("Draw up a table of planets", "Here you go: …"),
+        ]
+        for user, reply in answers:
+            with self.subTest(user=user, reply=reply):
+                self.assertFalse(main._claimed_done_without_acting(user, reply, []))
+        self.assertTrue(main._claimed_done_without_acting(
+            "Make a chart and email it", "Sent it.", []))
+
     def test_plumbing_alone_is_not_acting(self):
         self.assertTrue(main._claimed_done_without_acting(
             "open notepad", "Opened Notepad.", [{"type": "load_tools", "internal": True}]))
