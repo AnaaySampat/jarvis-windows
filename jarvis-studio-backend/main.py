@@ -181,25 +181,40 @@ async def _until_stopped(stream):
         async for item in stream:
             yield item
         return
-    it = stream.__aiter__()
+    # One task drains the whole stream: the HTTP stream it holds open across chunks
+    # (`async with client.stream(...)`) is entered, read and closed in that one task.
+    queue: asyncio.Queue = asyncio.Queue()
+    end = object()
+
+    async def pump():
+        try:
+            async for item in stream:
+                queue.put_nowait((item, None))
+        except Exception as exc:  # noqa: BLE001 — handed to the reader below
+            queue.put_nowait((end, exc))
+            return
+        queue.put_nowait((end, None))
+
+    task = asyncio.ensure_future(pump())
     halt = asyncio.ensure_future(stop.wait())
     try:
-        while not stop.is_set():
-            nxt = asyncio.ensure_future(it.__anext__())
-            await asyncio.wait({nxt, halt}, return_when=asyncio.FIRST_COMPLETED)
-            if not nxt.done():
-                nxt.cancel()            # cancels the HTTP request under it
-                await asyncio.gather(nxt, return_exceptions=True)
+        while True:
+            got = asyncio.ensure_future(queue.get())
+            await asyncio.wait({got, halt}, return_when=asyncio.FIRST_COMPLETED)
+            if halt.done():
+                got.cancel()
                 return
-            try:
-                item = nxt.result()
-            except StopAsyncIteration:
+            item, exc = got.result()
+            if item is end:
+                if exc is not None:
+                    raise exc
                 return
             yield item
     finally:
         halt.cancel()
-        if hasattr(it, "aclose"):
-            await it.aclose()
+        if not task.done():
+            task.cancel()               # cancels the HTTP request under it
+            await asyncio.gather(task, return_exceptions=True)
 
 
 # Computer-control overlay state: the user can PAUSE the running autopilot loop (it
