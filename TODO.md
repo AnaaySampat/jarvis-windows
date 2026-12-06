@@ -2,8 +2,8 @@
 
 ## 0. 2026-12-06 catch-up with the phone (3.0, 3.1) — built, unit-tested, not yet run live
 
-Branch `feat/phone-catchup-2026-12-06`. Backend `python -m unittest` → **780**; GUI
-`npm test` 158, `npm run lint` 0 errors / 26 warnings, `npm run build`. Checked against
+Branch `feat/phone-catchup-2026-12-06`. Backend `python -m unittest` → **781**; GUI
+`npm test` 160, `npm run lint` 0 errors / 26 warnings, `npm run build`. Checked against
 real models from a script: a streamed answer cut by STOP (26 ms after the first chunk,
 nothing left running) and one document artifact written (fell past a 503 and a 429,
 25.7 s). Nothing below has been run in the app.

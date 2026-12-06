@@ -314,8 +314,9 @@ export default function App() {
   useEffect(() => {
     if (memoryOpen || paletteOpen) listMemory();
   }, [memoryOpen, paletteOpen, commands, listMemory]);
-  // Artifacts: the list on open; a chat card's Open shows that one.
-  useEffect(() => { if (artifactsOpen) artifactCmd("list"); }, [artifactsOpen, artifactCmd]);
+  // Artifacts: the list on open; closed by any means (Esc too), nothing is on screen for
+  // edit_artifact any more. A chat card's Open shows that one.
+  useEffect(() => { artifactCmd(artifactsOpen ? "list" : "close"); }, [artifactsOpen, artifactCmd]);
   const openArtifact = useCallback((id) => {
     setChatOpen(false);
     setArtifactsOpen(true);

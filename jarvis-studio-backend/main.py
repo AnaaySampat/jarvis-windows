@@ -4690,6 +4690,7 @@ async def handle_artifact(data) -> None:
         artifacts.on_screen = aid
     elif do == "close":
         artifacts.on_screen = ""
+        await emit("artifact", None)    # reopened, the viewer shows nothing the editor won't
         return
     elif do == "save":
         r = artifacts.save_draft(aid, str(d.get("content") or ""))

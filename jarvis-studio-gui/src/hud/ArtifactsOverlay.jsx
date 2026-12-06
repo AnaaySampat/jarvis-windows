@@ -18,7 +18,7 @@ export function ArtifactsOverlay({ open, onClose, items = [], artifact, onCmd, o
   const a = artifact && !artifact.missing ? artifact : null;
   const reset = () => { setDraft(null); setVersionsOpen(false); setArmed(false); };
   const pick = (id) => { reset(); onCmd("open", id); };
-  const close = () => { reset(); onCmd("close"); onClose(); };
+  const close = () => { reset(); onClose(); };          // App sends "close" when it shuts
   const save = () => { onCmd("save", a.id, { content: draft }); setDraft(null); };
   const remove = () => {
     if (!armed) { setArmed(true); return; }

@@ -175,6 +175,12 @@ class StopTests(unittest.IsolatedAsyncioTestCase):
                 await asyncio.wait_for(job, 3)
         self.assertLess(time.monotonic() - t0, 2)
 
+    async def test_asked_on_the_loop_itself_it_refuses_instead_of_freezing(self):
+        art.attach(asyncio.get_running_loop(), asyncio.Event())
+        self.addCleanup(art.attach, None, None)
+        with self.assertRaisesRegex(RuntimeError, "own thread"):
+            art._write("system", "user")
+
 
 if __name__ == "__main__":
     unittest.main()

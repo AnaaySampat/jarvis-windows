@@ -194,6 +194,12 @@ def _write(system: str, user: str) -> str:
     cancels it (the phone's per-turn abort covers the writer too)."""
     if _loop is None or not _loop.is_running():
         raise RuntimeError("the model isn't reachable from here")
+    try:
+        on_loop = asyncio.get_running_loop() is _loop
+    except RuntimeError:
+        on_loop = False
+    if on_loop:   # waiting here would block the very loop the writer needs
+        raise RuntimeError("it was asked from the backend's own thread")
     from llm import groq_bridge
     fut = asyncio.run_coroutine_threadsafe(groq_bridge.quick_completion(
         system, user, max_tokens=8192, temperature=0.4, task_tier="moderate",
