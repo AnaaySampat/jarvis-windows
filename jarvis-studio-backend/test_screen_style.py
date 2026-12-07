@@ -56,6 +56,13 @@ class ScreenLookTest(unittest.TestCase):
         self.assertEqual(gb.set_screen({"background": "grid"})["background"], "grid")
         self.assertEqual(_screen_patch("set_background", {"value": "3D"})[0], {"background": "3d"})
 
+    def test_the_simple_layout_is_kept_and_a_preset_leaves_it(self):
+        self.assertEqual(gb.get_screen()["layout"], "hud")
+        self.assertEqual(gb.set_screen({"layout": "simple"})["layout"], "simple")
+        self.assertEqual(gb.set_screen({"style": "ironman"})["layout"], "simple")
+        self.assertEqual(gb.set_screen({"layout": "<script>"})["layout"], "simple")
+        self.assertEqual(gb.set_screen({"reset": True})["layout"], "hud")
+
     def test_one_colour_gets_a_lighter_second(self):
         scr = gb.set_screen({"accent": "#00FF00"})
         self.assertEqual((scr["accent"], scr["rgb"]), ("#00ff00", [0, 255, 0]))

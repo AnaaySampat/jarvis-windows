@@ -13,6 +13,7 @@ import "./home.css";
 import Orb from "./Orb";
 import Reactor, { Waveform } from "./Reactor";
 import Depth from "./Depth";
+import SimpleHome, { Composer } from "./SimpleHome";
 import "./ironman.css";
 import "./responsive.css";
 import { plainPreview as plain } from "../utils/markdown";
@@ -175,6 +176,7 @@ export function JarvisHUD({
   const background = sc.background || "3d";
   const visible = useWindowVisibility();
   const density = sc.density || "normal";
+  const simple = sc.layout === "simple"; // Customize ▸ Layout: the phone's home
   const hudCards = sc.cards === "hud";
   const reactor = sc.core === "reactor";
   const Core = reactor ? Reactor : Orb;
@@ -246,7 +248,7 @@ export function JarvisHUD({
   };
 
   return (
-    <div data-status={shownStatus} className={`hud home home--bg-${background} home--${density} home--font-${sc.font || "clean"} home--cards-${sc.cards || "clean"}`}
+    <div data-status={shownStatus} className={`hud home home--bg-${background} home--${density} home--font-${sc.font || "clean"} home--cards-${sc.cards || "clean"}${simple ? " home--phone" : ""}`}
          style={lookStyle}>
       <div className="home-bg" aria-hidden="true">
         {background === "3d" && <Depth status={shownStatus} rgb={c.rgb} paused={stillGL} />}
@@ -276,6 +278,13 @@ export function JarvisHUD({
       </header>
 
       <main className="home-main">
+        {simple ? (
+          <SimpleHome status={shownStatus} messages={messages} weather={weather} schedule={schedule}
+                      routines={memory?.routines || []} onSend={onSend} onRunRoutine={onRunRoutine}
+                      runAction={runAction} onPreview={onPreview} onOpenArtifact={onOpenArtifact}
+                      onOpenChat={() => setChatOpen(true)} activeGoal={taskLine}
+                      agentRow={agentMode && <AgentRow active={activeAgent} onPick={onPickAgent} />} />
+        ) : (<>
         <aside className="home-col home-col--left" aria-label="Left cards" {...dropZone("left")}>{column("left")}</aside>
 
         <section className="home-hero" aria-label="JARVIS">
@@ -317,7 +326,12 @@ export function JarvisHUD({
         </section>
 
         <aside className="home-col home-col--right" aria-label="Right cards" {...dropZone("right")}>{column("right")}</aside>
+        </>)}
       </main>
+      {simple && (
+        <Composer Core={Core} rgb={c.rgb} paused={stillGL} active={visible} status={shownStatus} busy={busy}
+                  onSend={(t) => onSend(t)} onListen={onListen} onStop={onStop} />
+      )}
 
       {/* ── overlays ── */}
       <SkillsOverlay

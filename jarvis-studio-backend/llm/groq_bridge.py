@@ -545,7 +545,7 @@ def set_skill_context(text: str) -> None:
 
 # The home screen's look, as presets. A built-in one leaves the colours and the
 # background alone; a saved one (`presets` in the screen config) carries every key
-# in LOOK_KEYS. None of them touch the layout (panels, order, density).
+# in LOOK_KEYS. None of them touch the layout (panels, order, density, layout).
 SCREEN_PRESETS = {
     "modern":  {"font": "clean", "corners": 14, "glow": 40, "cards": "clean",
                 "core": "orb", "gauges": "bars"},
@@ -561,6 +561,7 @@ LOOK_KEYS = ("accent", "accent2", "background", "image", "font", "corners", "glo
 DEFAULT_SCREEN = {
     "accent": "#00e5ff", "accent2": "#6fe9ff", "rgb": [0, 229, 255],
     "background": "3d", "image": "", "density": "normal",
+    "layout": "hud",  # or "simple": the phone's home (Customize ▸ Layout)
     **SCREEN_PRESETS["modern"],
     "panels": {"system": True, "power": True, "agenda": True,
                "weather": True, "network": True, "terminal": True},
@@ -962,6 +963,8 @@ def set_screen(patch: dict) -> dict:
                           if _preset_name((p or {}).get("name")).lower() != gone]
     if patch.get("density") in ("normal", "compact"):
         scr["density"] = patch["density"]
+    if patch.get("layout") in ("hud", "simple"):
+        scr["layout"] = patch["layout"]
     if isinstance(patch.get("panels"), dict):
         cur = dict(scr.get("panels", {}))
         for name, v in patch["panels"].items():

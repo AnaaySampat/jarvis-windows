@@ -274,6 +274,12 @@ export default function Customize({ screen, onClose, onPatch }) {
               <input ref={picture} type="file" accept="image/*" hidden onChange={choosePicture} />
             </section>
             <section className="cz-sec">
+              <h3>Layout</h3>
+              <Seg label="Layout" value={s.layout || "hud"} onPick={(v) => onPatch({ layout: v })}
+                   options={[["hud", "HUD"], ["simple", "Simple"]]} />
+              <p className="cz-note">Simple is the phone's home: a greeting, things to try, the answer in large type and one bar to type or talk. The cards stay in the HUD layout.</p>
+            </section>
+            <section className="cz-sec">
               <h3>Density</h3>
               <Seg label="Density" value={s.density || "normal"} onPick={(v) => onPatch({ density: v })}
                    options={DENSITIES.map((d) => [d.id, d.label])} />

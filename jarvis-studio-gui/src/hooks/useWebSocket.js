@@ -205,7 +205,7 @@ export function useWebSocket(view = "main") {
               setMessages([]);
             } else if (Array.isArray(msg.data) && msg.data.length) {
               setMessages(prev => prev.length ? prev : msg.data.map((m, i) => ({
-                role: m.role, text: m.text, actions: [], id: `hist_${i}` })));
+                role: m.role, text: m.text, actions: [], finalized: true, id: `hist_${i}` })));
             }
             break;
           case "conversations":
@@ -228,7 +228,7 @@ export function useWebSocket(view = "main") {
             // Reopened an archived chat — replace the visible log unconditionally
             // (unlike "history", which only fills an empty log on reconnect).
             setMessages(Array.isArray(msg.data)
-              ? msg.data.map((m, i) => ({ role: m.role, text: m.text, actions: [], id: `conv_${i}` }))
+              ? msg.data.map((m, i) => ({ role: m.role, text: m.text, actions: [], finalized: true, id: `conv_${i}` }))
               : []);
             break;
           case "stream_start": {
