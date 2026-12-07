@@ -2,8 +2,9 @@
 
 ## 0. 2026-12-06 catch-up with the phone (3.0, 3.1) — built, unit-tested, not yet run live
 
-Branch `feat/phone-catchup-2026-12-06`. Backend `python -m unittest` → **781**; GUI
-`npm test` 160, `npm run lint` 0 errors / 26 warnings, `npm run build`. Checked against
+Branch `feat/phone-catchup-2026-12-06`. Backend `python -m unittest` → **786**; GUI
+`npm test` 167, `npm run lint` 0 errors / 26 warnings, `npm run build`. The HUD changes
+were looked at in Edge against a stand-in backend (no models, no mic). Checked against
 real models from a script: a streamed answer cut by STOP (26 ms after the first chunk,
 nothing left running) and one document artifact written (fell past a 503 and a 429,
 25.7 s). Nothing below has been run in the app.
@@ -30,9 +31,19 @@ nothing left running) and one document artifact written (fell past a 503 and a 4
 - [ ] **Honesty**: a model reply like "Done, sir." to "pay the electricity bill" with no
   tool call is caught.
 - [ ] **Search backups**: with Gemini grounding failing, Tavily then Keenable answer.
+- [ ] **3D home**: Customize ▸ Background ▸ 3D (the default for a new install; a saved
+  config keeps its own) → the depth scene and the shader orb react to listening,
+  thinking and speaking, and stop drawing while the window is in the tray or Settings is
+  open (Task Manager GPU drops). With WebGL off, the CSS orb shows.
+- [ ] **Tools used**: a reply that runs tools shows one row per call, running then its
+  real result; a gated one says *Waiting for approval* and settles after Allow.
+- [ ] **Simple layout**: Customize ▸ Layout ▸ Simple → greeting, weather sentence, things
+  to try (saved routines first); an answer shows in large type, Clear returns to the
+  greeting; restarting the app opens on the greeting, not the last chat.
 
 Not ported: the phone's cache-stable system prompt (a speed change measured on the
-phone's routes only), and the 3D home and shader orb (the HUD stays, by choice).
+phone's routes only), the phone's + menu on the simple home (photo, web search for the
+next request), and the polish for the phone's own Settings sheets and onboarding.
 
 ## 0. 2026-10-21 — seeing what JARVIS does, connectors, the phone through the PC, agent mode
 
