@@ -44,13 +44,15 @@ landed, and corrects itself when it didn't.
 | 🧭 **Agent mode** | Optional: seven agents — chat, desktop, browser, research, files, scheduler, content. Pick one on the agent row or with `@files …`, or let the coordinator plan a task that needs several ("find the cheapest flight to Goa and write it in Notepad"). The chat shows them working together: what each hands the next, and the questions they ask each other. |
 | 🔌 **Connectors** | Gmail (read, search, write drafts; never sends) with just an app password, plus one-form set-up for GitHub, Notion, Google Calendar, Todoist, Home Assistant, Brave Search, your folders and Zapier. |
 | 📺 **TV** | Control an Android TV over its own network ADB: play a show on Netflix or YouTube, pause, volume, power, and multi-step tasks by sight. |
-| 📊 **Rich answers** | Charts, tables, timelines and flowcharts render inline in the chat. |
+| 📊 **Rich answers** | Charts, tables, timelines and flowcharts render inline in the chat, with code blocks (Copy, and Preview for HTML), math, and a "Tools used" line on each reply showing every tool it ran and what each one actually returned. |
+| 📝 **Artifacts** | "Make me a tip calculator page", "write up notes on photosynthesis": JARVIS writes a page, document or code file you can open, edit and ask it to change. Every change keeps the old version to restore; pages run in your browser, documents save as PDF. All in the Artifacts panel. |
+| ⚡ **Instant commands** | "What time is it", "volume 30", "set a timer for 5 minutes", "open Notepad and set volume to 20" run at once with no model call. A new phrasing the model answers the same way twice runs directly from then on. |
 | 💾 **Memory & playbooks** | "Remember that…" keeps facts across sessions. Teach a multi-step routine once and it reuses it. Everything is stored locally and viewable in the Memory panel. |
 | 📚 **Skill files** | Write a how-to as a Markdown file in the `skills/` folder (OpenClaw `SKILL.md` files work too). JARVIS sees only its name and description, and reads it in full when a request needs it. |
 | 💓 **Heartbeat** | Optional check-ins: every half hour JARVIS reads your checklist (`HEARTBEAT.md`) against the time, agenda, battery and weather, and speaks only when something needs you. |
-| ⏰ **Everyday stuff** | Reminders, timers, routines you run by name or on a schedule (listed and editable in Memory ▸ Routines), a voice-editable agenda, weather, nearby places, directions, news, web search with citations (Gemini, with an optional Tavily backup). |
+| ⏰ **Everyday stuff** | Reminders, timers, routines you run by name or on a schedule (listed and editable in Memory ▸ Routines), a voice-editable agenda, weather, nearby places, directions, news, web search with citations (Gemini, with optional Tavily and Keenable backups). |
 | 🛠️ **PC actions** | Volume, power, screenshots, screen/voice/video recording, QR codes, AI images, PDF read/write, speed test, camera OCR with translation. |
-| 🎨 **Make it yours** | Restyle the HUD by voice: colours, background, density and panel layout. Voices: Piper (offline), ElevenLabs or Google Chirp 3 HD. |
+| 🎨 **Make it yours** | Restyle the HUD by voice: colours, background (including a live 3D scene), density and panel layout, or switch to the simpler phone-style home in Customize ▸ Layout. Voices: Piper (offline), ElevenLabs or Google Chirp 3 HD. |
 
 ## Hand gestures (preview)
 
@@ -79,7 +81,9 @@ Grab the installer from the **[latest release](https://github.com/AnaaySampat/ja
 
 ## Run from source
 
-Requires Windows 10/11, Python 3.11+, Node.js 20+ and the Rust toolchain.
+Requires Windows 10/11, Python 3.11+, Node.js 20+, the Rust toolchain, and Visual
+Studio Build Tools with the C++ tools and a Windows SDK (without the SDK, Rust stops
+with "linker `link.exe` not found").
 
 ```powershell
 git clone https://github.com/AnaaySampat/jarvis-windows.git

@@ -1,6 +1,6 @@
 # Windows version — to-do
 
-## 0. 2026-12-06 catch-up with the phone (3.0, 3.1) — built, unit-tested, not yet run live
+## 0. 2026-12-06 catch-up with the phone (3.0, 3.1) — built, unit-tested, installer made, not yet run live
 
 Branch `feat/phone-catchup-2026-12-06`. Backend `python -m unittest` → **786**; GUI
 `npm test` 167, `npm run lint` 0 errors / 26 warnings, `npm run build`. The HUD changes
@@ -8,6 +8,14 @@ were looked at in Edge against a stand-in backend (no models, no mic). Checked a
 real models from a script: a streamed answer cut by STOP (26 ms after the first chunk,
 nothing left running) and one document artifact written (fell past a 503 and a 429,
 25.7 s). Nothing below has been run in the app.
+
+**Test installer** (2026-12-07): `scripts/build.ps1` output
+`jarvis-studio-gui/src-tauri/target/release/bundle/nsis/JARVIS_0.3.2_x64-setup.exe`,
+built from 1392f7b, unsigned (SmartScreen: More info → Run anyway). The frozen backend and
+the embedded web bundle were checked to be this branch's code; it hasn't been installed
+or run. It still says 0.3.2, the last release's number: bump the version before any
+release. Building needs a Windows SDK in VS Build Tools (it had been uninstalled here
+and was restored with a Build Tools repair).
 
 - [ ] **One-step commands**: "what time is it", "volume 30", "turn it down", "set a timer
   for 2 minutes", "lock the screen", "open notepad": each answers at once with no model
@@ -40,6 +48,18 @@ nothing left running) and one document artifact written (fell past a 503 and a 4
 - [ ] **Simple layout**: Customize ▸ Layout ▸ Simple → greeting, weather sentence, things
   to try (saved routines first); an answer shows in large type, Clear returns to the
   greeting; restarting the app opens on the greeting, not the last chat.
+
+**Known bugs, to fix next** (add what testing finds here):
+
+- [ ] The artifact receipt tells you to "click it to open it" on WhatsApp and remote
+  (phone) turns, where there is no card to click.
+- [ ] Simple layout: a routine that fails before it replies (e.g. deleted since the list
+  loaded) leaves "Run <name>" over "Thinking…" with nothing running. The backend only
+  sends a warning; the home should show it, or drop the line.
+- [ ] The HUD's answer preview under the orb (`plainPreview`) shows raw TeX
+  (`\int_0^1 x^2\,dx`) where the chat draws the math.
+- [ ] Simple layout's bar says "Ask JARVIS" even with the wake word on (the phone says
+  "Ask, or say “Hey Jarvis”"); HudApp doesn't get the wake-word setting.
 
 Not ported: the phone's cache-stable system prompt (a speed change measured on the
 phone's routes only), the phone's + menu on the simple home (photo, web search for the

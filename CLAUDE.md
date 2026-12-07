@@ -26,12 +26,16 @@ WebSocket also serves a cryptographically paired phone over Tailscale. See
 | Connectors (Gmail over IMAP, preset MCP servers) | `jarvis-studio-backend/connectors.py`, `actions/email_box.py`, Settings ▸ Connectors |
 | Commands to the paired phone ("set an alarm on my phone", also from WhatsApp) | `jarvis-studio-backend/phone_link.py`, `phone.result` handler |
 | Raw actions (apps, fs, computer, browser) | `jarvis-studio-backend/actions/` |
+| One-step commands with no model (time, volume, timer, lock, open app; chains; learned phrasings) | `jarvis-studio-backend/direct_commands.py` — each is a tool call through `run_specs` |
+| Artifacts (pages, documents, code; versions; `make_artifact` / `edit_artifact`) | `jarvis-studio-backend/artifacts.py`, `main.handle_artifact`, `hud/ArtifactsOverlay.jsx` |
+| The chat's "Tools used" line (rows carry no arguments; state from each result) | `jarvis-studio-backend/tool_activity.py`, `components/ChatToolActivity.jsx` |
 | Android TV (network ADB, screen capture) / TV operator by sight | `jarvis-studio-backend/actions/tv.py` / `tv_operator.py` — Netflix blocks every screenshot (DRM, by design) |
 | "Send this to the TV" (what's playing: Windows media controls + the browser's address bar) | `jarvis-studio-backend/actions/now_playing.py`, `tv.cast` |
 | Wake-on-LAN (TV from off; the PC's adapters sent to the phone in `auth.ready`) | `jarvis-studio-backend/actions/wol.py`, `tv.wake`, `websocket_server.set_ready_info` |
 | Transport, auth, remote allowlist | `jarvis-studio-backend/server/websocket_server.py` |
 | Phone pairing crypto + registry | `jarvis-studio-backend/autonomy/device_identity.py` |
-| Home screen (header, orb + ask box, the cards) | `jarvis-studio-gui/src/hud/HudApp.jsx`, `widgets.jsx`, `Orb.jsx`, `home.css` |
+| Home screen (header, orb + ask box, the cards) | `jarvis-studio-gui/src/hud/HudApp.jsx`, `widgets.jsx`, `Orb.jsx` (shader, CSS fallback), `Depth.jsx` + `gl.js` (3D background), `home.css` |
+| Simple layout (the phone's home: Customize ▸ Layout) | `hud/SimpleHome.jsx`, `homeData.js`, `phone-home.css`; `layout` is a screen key like `density` |
 | Panels over it (chat, Skills, Memory…), Settings, palette | `jarvis-studio-gui/src/hud/HudPanels.jsx`, `src/components/` |
 
 ## Knowledge graph (graphify)
