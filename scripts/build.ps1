@@ -1,5 +1,7 @@
 # Build the JARVIS Windows installer (NSIS) with bundled Python backend.
-# Prerequisites: Python 3.11+, Node.js 20+, Rust, WebView2 runtime.
+# Prerequisites: Python 3.11+, Node.js 20+, Rust, WebView2 runtime, and Visual Studio
+# Build Tools with the C++ tools AND a Windows SDK (without the SDK, Rust stops with
+# "linker `link.exe` not found").
 # Usage: .\scripts\build.ps1
 
 $ErrorActionPreference = "Stop"
@@ -16,17 +18,19 @@ try {
         npm ci
     }
     npm run tauri:build
+    # npm's failure is only an exit code; without this the script went on to list
+    # installers left from earlier builds as if this one had made them.
+    if ($LASTEXITCODE -ne 0) { throw "The Tauri build failed (exit $LASTEXITCODE)." }
 } finally {
     Pop-Location
 }
 
 $Bundle = Join-Path $Gui "src-tauri\target\release\bundle\nsis"
-if (Test-Path $Bundle) {
-    Write-Host "`nInstaller output:" -ForegroundColor Green
-    Get-ChildItem $Bundle -Filter "*.exe" | ForEach-Object { Write-Host "  $($_.FullName)" }
-} else {
-    Write-Warning "Bundle folder not found. Check the cargo/tauri build log above."
-}
+$Version = (Get-Content (Join-Path $Gui "src-tauri\tauri.conf.json") -Raw | ConvertFrom-Json).version
+$Installer = Get-ChildItem $Bundle -Filter "*_${Version}_x64-setup.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $Installer) { throw "No $Version installer in $Bundle. Check the cargo/tauri build log above." }
+Write-Host "`nInstaller output:" -ForegroundColor Green
+Write-Host "  $($Installer.FullName)  ($($Installer.LastWriteTime))"
 
 Write-Host "`nThe NSIS installer includes JARVIS.exe and the frozen jarvis-backend folder."
 Write-Host "Users only need API keys at first launch - no Python install required."
