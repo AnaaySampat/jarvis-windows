@@ -95,7 +95,7 @@ export default function SimpleHome({
   const next = (schedule || []).find((it) => it.now) || (schedule || []).find((it) => !it.done);
   const tries = [
     ...routines.slice(0, 2).map((r) => ({
-      text: r.name.charAt(0).toUpperCase() + r.name.slice(1), icon: "play", run: () => onRunRoutine(r.id),
+      text: r.name.charAt(0).toUpperCase() + r.name.slice(1), icon: "play", run: () => onRunRoutine(r.id, r.name),
     })),
     ...STARTERS.map((s) => ({ ...s, run: () => onSend(s.text) })),
   ].slice(0, 3);
@@ -128,7 +128,7 @@ export default function SimpleHome({
 
 /* The one bar to type or talk. The orb is the talk button; it becomes Send once something
    is typed, and Stop while JARVIS is busy. */
-export function Composer({ Core, rgb, paused, active, status, busy, onSend, onListen, onStop }) {
+export function Composer({ inputRef, Core, rgb, paused, active, status, busy, onSend, onListen, onStop }) {
   const [text, setText] = useState("");
   const typed = Boolean(text.trim());
   const submit = (e) => {
@@ -144,7 +144,7 @@ export function Composer({ Core, rgb, paused, active, status, busy, onSend, onLi
     <div className={`ph-bar ph-bar--${busy && status === "idle" ? "working" : status}`}>
       <span className="ph-glow" aria-hidden="true" />
       <form className="ph-field" onSubmit={submit}>
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder={hint}
+        <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} placeholder={hint}
                aria-label="Ask JARVIS" enterKeyHint="send" />
         {typed ? (
           <button type="submit" className="ph-go ph-go--send" aria-label="Send">

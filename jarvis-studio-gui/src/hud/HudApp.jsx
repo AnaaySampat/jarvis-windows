@@ -329,7 +329,7 @@ export function JarvisHUD({
         </>)}
       </main>
       {simple && (
-        <Composer Core={Core} rgb={c.rgb} paused={stillGL} active={visible} status={shownStatus} busy={busy}
+        <Composer inputRef={askRef} Core={Core} rgb={c.rgb} paused={stillGL} active={visible} status={shownStatus} busy={busy}
                   onSend={(t) => onSend(t)} onListen={onListen} onStop={onStop} />
       )}
 

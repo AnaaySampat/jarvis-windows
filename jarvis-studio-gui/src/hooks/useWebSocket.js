@@ -649,7 +649,11 @@ export function useWebSocket(view = "main") {
   const artifactCmd = useCallback((cmd, id = "", extra = {}) =>
     wsSend({ type: "artifact", data: { do: cmd, id, ...extra } }), [wsSend]);
   const saveRoutine = useCallback((r) => wsSend({ type: "routine_save", data: r }), [wsSend]);
-  const runRoutine = useCallback((id) => wsSend({ type: "routine_run", data: { id } }), [wsSend]);
+  // With a name (the simple home), the chat shows what started the reply, as the phone does.
+  const runRoutine = useCallback((id, name) => {
+    if (name) setMessages(prev => [...prev, { role: "user", text: `Run ${name}`, id: Date.now() + Math.random() }]);
+    wsSend({ type: "routine_run", data: { id } });
+  }, [wsSend]);
 
   // Approve/Deny a gated dangerous action.
   const respondPermission = useCallback((id, approved) => {

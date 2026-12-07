@@ -312,8 +312,8 @@ export default function App() {
   // action while it's open (a spoken "remember…"/"forget…" changes what it shows).
   // The palette reads it too, for its "Run routine" entries.
   useEffect(() => {
-    if (memoryOpen || paletteOpen) listMemory();
-  }, [memoryOpen, paletteOpen, commands, listMemory]);
+    if (memoryOpen || paletteOpen || screen?.layout === "simple") listMemory(); // simple home: routines to try
+  }, [memoryOpen, paletteOpen, screen?.layout, commands, listMemory]);
   // Artifacts: the list on open; closed by any means (Esc too), nothing is on screen for
   // edit_artifact any more. A chat card's Open shows that one.
   useEffect(() => { artifactCmd(artifactsOpen ? "list" : "close"); }, [artifactsOpen, artifactCmd]);

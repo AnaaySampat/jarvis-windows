@@ -127,6 +127,6 @@ it("a routine is one of the things to try, run by its id", async () => {
   });
   const btn = view.root.findAll((n) => n.type === "button" && n.children.includes("Good morning"))[0];
   await act(async () => btn.props.onClick());
-  expect(onRunRoutine).toHaveBeenCalledWith("r1");
+  expect(onRunRoutine).toHaveBeenCalledWith("r1", "good morning");
   await act(async () => view.unmount());
 });
