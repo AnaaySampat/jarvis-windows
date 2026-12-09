@@ -309,6 +309,13 @@
 .memx-add button:hover:not(:disabled) { background: var(--ac2); }
 .memx-add button:focus-visible { outline: 2px solid var(--ac2); outline-offset: 2px; }
 .memx-add button:disabled { opacity: 0.35; cursor: default; }
+/* Memory ▸ Taught tasks (TaughtTasks.jsx) */
+.memx-teach { margin-top: 14px; }
+.memx-teach .memx-add, .memx-card .memx-add { flex-wrap: wrap; }
+.memx-add select { flex: 1; min-width: 0; padding: 11px 14px; border-radius: 8px;
+  background: rgba(255,255,255,0.03); border: 1px solid color-mix(in oklab, var(--ac) 18%, transparent);
+  color: var(--txt); font-family: var(--body); font-size: 14.5px; }
+.memx-problems { color: #ffb3bd; }
 
 .memx-rform { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
 .memx-rform input, .memx-rform textarea, .memx-rform select { padding: 10px 13px; border-radius: 8px;

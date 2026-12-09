@@ -86,7 +86,7 @@ export default function App() {
     createPairing, listDevices, revokeDevice, taskPasskeyState, loadTaskPasskey, setTaskPasskey,
     dismissWarning, clearAgentTasks, sendConfig, refreshModels, rerankModels, repairSetup, sendMessage,
     resetConversation, newConversation, openConversation, deleteConversation, listConversations, clearConversations,
-    memory, listMemory, rememberFact, forgetMemory, saveRoutine, runRoutine, routineResult,
+    memory, listMemory, rememberFact, forgetMemory, saveRoutine, runRoutine, routineResult, teach,
     artifacts, artifact, artifactCmd,
     sendLocation, sendManualLocation, triggerListen, stopSpeech,
     stopControl, finishListen, pttStart,
@@ -584,7 +584,7 @@ export default function App() {
           artifactsOpen={artifactsOpen} setArtifactsOpen={setArtifactsOpen}
           artifacts={artifacts} artifact={artifact} onArtifactCmd={artifactCmd} onOpenArtifact={openArtifact}
           memory={memory} onRemember={rememberFact} onForget={forgetMemory}
-          onSaveRoutine={saveRoutine} onRunRoutine={runRoutine} routineResult={routineResult}
+          onSaveRoutine={saveRoutine} onRunRoutine={runRoutine} routineResult={routineResult} teach={teach}
           onSend={sendMessage}
           onAsk={askInChat}
           onStop={stopSpeech}

@@ -160,7 +160,7 @@ export function JarvisHUD({
   onRefreshConversations,
   onClearConversations,
   // memory view
-  memory, onRemember, onForget, onSaveRoutine, onRunRoutine, routineResult,
+  memory, onRemember, onForget, onSaveRoutine, onRunRoutine, routineResult, teach,
 }) {
   const c = config;
   const d = telemetry || DEFAULT_TELEMETRY;
@@ -346,7 +346,7 @@ export function JarvisHUD({
       <MemoryOverlay
         open={memoryOpen} onClose={closeMemory} memory={memory}
         onRemember={onRemember} onForget={onForget}
-        onSaveRoutine={onSaveRoutine} onRunRoutine={onRunRoutine} routineResult={routineResult}
+        onSaveRoutine={onSaveRoutine} onRunRoutine={onRunRoutine} routineResult={routineResult} teach={teach}
         onOpenChat={() => { closeMemory(); setChatOpen(true); }}
         onOpenConversation={(id) => { onOpenConversation(id); closeMemory(); setChatOpen(true); }}
       />

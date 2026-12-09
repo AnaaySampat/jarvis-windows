@@ -273,6 +273,14 @@ def _local_permission(spec: dict) -> "Tuple[bool, str, str]":
                                  + _goal_playbook_suffix(spec)
                                  + " (during the task I may glance at a screenshot "
                                    "of the page with my vision model)")
+    # A taught task clicks with the real mouse: the same one-Approve window as a PC task.
+    if atype == "taught_task":
+        if computer.is_armed():
+            return False, "", ""
+        import taught_tasks
+        task = taught_tasks.get(str(spec.get("task_id") or "")) or {}
+        return True, "computer", (f"run your taught task “{task.get('name') or 'that task'}” "
+                                  "(it moves the mouse for a few seconds)")
     if atype in _AUTOPILOT_COMPUTER_TYPES:
         if computer.is_armed():
             return False, "", ""
@@ -877,6 +885,12 @@ def _run_one_impl(spec: dict) -> dict:
                 "feed_to_model": {"name": "clipboard contents", "content": content}}
 
     # ── Scheduled routines (recurring proactive briefings/actions) ─────────────
+    # ── Taught tasks: a recorded desktop task, replayed and checked step by step ─
+    elif atype == "taught_task":
+        import taught_tasks
+        res = taught_tasks.run(spec)
+        return {"type": "taught_task", "ok": res["ok"], "message": res["message"]}
+
     elif atype in ("routine", "routines", "schedule_routine"):
         import routines as _routines
         do = str(spec.get("do") or spec.get("command") or "").lower().strip()

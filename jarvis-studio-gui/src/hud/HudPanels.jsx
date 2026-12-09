@@ -7,6 +7,7 @@ import ResponseRenderer from "../components/ResponseRenderer";
 import { Icon } from "./icons";
 import { ChipList, AddField } from "../components/controls";
 import { AGENT_PICKS, agentPick, agentLook } from "./agents";
+import { TaughtTasksTab } from "./TaughtTasks";
 
 export function AgentRow({ active = "auto", onPick }) {
   const rowRef = useRef(null);
@@ -295,6 +296,8 @@ const MEM_KINDS = [
     note: "Steps JARVIS runs when you say a routine's name, at its time, or when you press Run." },
   { key: "playbooks", kind: "playbook", label: "Playbooks", color: "#6ee7a8",
     note: "Recipes JARVIS follows when you say one of their phrases." },
+  { key: "taught", kind: "taught", label: "Taught tasks", color: "#7fd4ff",
+    note: "Tasks you showed JARVIS by doing them once in an app. After three test runs where every step checked out, JARVIS can run one on its own." },
   { key: "learned", kind: "learned", label: "Learned routines", color: "var(--amber)",
     note: "Steps saved from tasks JARVIS finished on its own, reused as a head start next time." },
   { key: "phrasings", kind: "phrasing", label: "Learned phrasings", color: "#ffb37a",
@@ -369,7 +372,7 @@ function RoutineForm({ initial, onSave, onCancel, result }) {
 }
 
 export function MemoryOverlay({ open, onClose, memory, onRemember, onForget, onOpenConversation, onOpenChat,
-  onSaveRoutine, onRunRoutine, routineResult }) {
+  onSaveRoutine, onRunRoutine, routineResult, teach }) {
   const [tab, setTab] = useState("facts");
   const [editing, setEditing] = useState(null);   // null | "new" | a routine
   const [sentAt, setSentAt] = useState(null);     // routineResult when the form was sent
@@ -384,6 +387,7 @@ export function MemoryOverlay({ open, onClose, memory, onRemember, onForget, onO
     routines: m.routines || [],
     playbooks: m.playbooks || [],
     learned: [...(m.learned || [])].reverse(),
+    taught: m.taught || [],
     phrasings: (m.phrasings || []).map((p) => ({ ...p, id: p.phrase, ts: p.at })),
     conversations: m.conversations || [],
   };
@@ -522,7 +526,7 @@ export function MemoryOverlay({ open, onClose, memory, onRemember, onForget, onO
                 ))}
               </p>
             )}
-            {memory && !q && list.length === 0 && (
+            {memory && !q && list.length === 0 && tab !== "taught" && (
               <p className="memx-empty">
                 {{
                   facts: "Nothing yet. Tell JARVIS “remember that…”, or add something above.",
@@ -533,6 +537,10 @@ export function MemoryOverlay({ open, onClose, memory, onRemember, onForget, onO
                   conversations: "No saved chats. Starting a new chat saves the current one here.",
                 }[tab]}
               </p>
+            )}
+
+            {tab === "taught" && teach && (
+              <TaughtTasksTab tasks={list} teach={teach} forgetBtn={forgetBtn} row={row} memDate={memDate} />
             )}
 
             <ul className="memx-list">

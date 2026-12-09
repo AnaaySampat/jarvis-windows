@@ -15,7 +15,7 @@ TITLES = {
     "list_directory": "List a folder", "delete_file": "Delete a file",
     "read_clipboard": "Read the clipboard", "manage_schedule": "Manage the agenda",
     "set_reminder": "Set a reminder", "manage_routine": "Manage a routine",
-    "manage_playbook": "Manage a playbook", "remember_fact": "Remember information",
+    "manage_playbook": "Manage a playbook", "run_taught_task": "Run a taught task", "remember_fact": "Remember information",
     "forget_fact": "Forget information", "generate_image": "Generate an image",
     "make_qr_code": "Create a QR code", "make_artifact": "Make a page, document or code",
     "edit_artifact": "Edit a page, document or code", "take_screenshot": "Take a screenshot",

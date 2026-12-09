@@ -24,6 +24,7 @@ WebSocket also serves a cryptographically paired phone over Tailscale. See
 | Browser tasks in the user's own Chrome (MV3 extension → loopback relay → Playwright CDP); research in headless Chromium | `jarvis-studio-backend/chrome-extension/`, `actions/chrome_relay.py`, `actions/browser.py` targets |
 | "Send it to me" — the owner's own WhatsApp chat or mailbox, no recipient | `jarvis-studio-backend/actions/send_me.py` |
 | Connectors (Gmail over IMAP, preset MCP servers) | `jarvis-studio-backend/connectors.py`, `actions/email_box.py`, Settings ▸ Connectors |
+| Taught tasks (record a task once with a mouse hook + UI Automation, replay it with every step checked, 3 verified test runs before the model may run it; `teach.*` is local-HUD only) | `jarvis-studio-backend/taught_tasks.py`, `actions/teach_uia.py`, `main.handle_teach_*`, `hud/TaughtTasks.jsx` |
 | Commands to the paired phone ("set an alarm on my phone", also from WhatsApp) | `jarvis-studio-backend/phone_link.py`, `phone.result` handler |
 | Raw actions (apps, fs, computer, browser) | `jarvis-studio-backend/actions/` |
 | One-step commands with no model (time, volume, timer, lock, open app; chains; learned phrasings) | `jarvis-studio-backend/direct_commands.py` — each is a tool call through `run_specs` |

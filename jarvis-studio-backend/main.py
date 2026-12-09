@@ -64,6 +64,7 @@ import phone_link
 import turn_recorder
 import reminders
 import playbooks
+import taught_tasks
 import places
 import whatsapp_channel
 import activity
@@ -4511,6 +4512,13 @@ async def _emit_memory() -> None:
         "facts": memory_store.all_facts(),
         "playbooks": [pb(p) for p in playbooks.all_playbooks()],
         "learned": [pb(p) for p in playbooks.learned()],
+        # Tasks the user taught by doing them once (taught_tasks.py).
+        "taught": [{"id": t["id"], "name": t["name"], "triggers": t.get("triggers") or [],
+                    "status": t["status"], "params": t.get("params") or [],
+                    "runs": len(t.get("runs") or []), "app": t["app"].get("label"),
+                    "steps": len(t.get("steps") or []), "ts": t.get("created"),
+                    "why": t.get("disabled_reason") or ""}
+                   for t in taught_tasks.all_tasks()],
         "routines": [{**r, "ts": _id_ts(r["id"])} for r in routines.items()],
         # Words the model answered with one command, twice the same way, now run
         # without it (direct_commands); "confirmed" ones are live.
@@ -4639,6 +4647,111 @@ async def handle_memory_list(_data) -> None:
     await _emit_memory()
 
 
+# ── Taught tasks: record one from the HUD, review, test-run (taught_tasks.py) ──
+# Local HUD only: none of these is on the phone's remote allowlist, and no tool
+# reaches them, so nothing but the user's own click can start a recording.
+_teach: dict = {"rec": None, "review": None, "running": False, "note": "", "lines": []}
+
+
+async def _emit_teach() -> None:
+    rec, review = _teach["rec"], _teach["review"]
+    await emit("teach.state", {
+        "recording": rec.label if rec else "",
+        "review": review and {**taught_tasks.compile_recording(review, review["app_label"]),
+                              "task": None, "app": review["app_label"]},
+        "running": _teach["running"], "note": _teach["note"], "lines": _teach["lines"],
+    })
+
+
+async def handle_teach_windows(_data) -> None:
+    from actions import teach_uia
+    try:
+        windows = await asyncio.to_thread(teach_uia.app_windows)
+    except Exception as exc:  # noqa: BLE001 — uiautomation/psutil missing
+        windows, _teach["note"] = [], f"Recording needs uiautomation and psutil ({exc})."
+    await emit("teach.windows", {"windows": windows})
+    await _emit_teach()
+
+
+async def handle_teach_start(data) -> None:
+    from actions import teach_uia
+    if _teach["rec"] or _teach["running"]:
+        _teach["note"] = "A recording or a test run is already going."
+    else:
+        try:
+            _teach["rec"] = await asyncio.to_thread(teach_uia.Recorder, int((data or {}).get("hwnd") or 0))
+            _teach.update(review=None, note="", lines=[])
+        except Exception as exc:  # noqa: BLE001
+            _teach["note"] = f"Recording couldn't start: {exc}"
+    await _emit_teach()
+
+
+async def handle_teach_finish(_data) -> None:
+    rec, _teach["rec"] = _teach["rec"], None
+    if rec:
+        _teach["review"] = await asyncio.to_thread(rec.finish)
+    await _emit_teach()
+
+
+async def handle_teach_cancel(_data) -> None:
+    rec, _teach["rec"] = _teach["rec"], None
+    if rec:
+        await asyncio.to_thread(rec.cancel)
+    _teach.update(review=None, note="")
+    await _emit_teach()
+
+
+async def handle_teach_save(data) -> None:
+    data = data or {}
+    if _teach["review"]:
+        triggers = [t.strip() for t in str(data.get("triggers") or "").split(",")]
+        c = taught_tasks.compile_recording(_teach["review"], str(data.get("name") or ""), triggers)
+        if c["ok"]:
+            saved = taught_tasks.save_task(c["task"])
+            _teach.update(review=None, note=f"Saved “{saved['name']}”. Test-run it three "
+                                            "times to let it run on its own.")
+            await _emit_memory()
+        else:
+            _teach["note"] = " ".join(c["problems"])
+    await _emit_teach()
+
+
+async def handle_teach_run(data) -> None:
+    """A test run from the Memory view (the user's own click is the consent)."""
+    data = data or {}
+    task = taught_tasks.get(str(data.get("id") or ""))
+    if _teach["rec"] or _teach["running"]:
+        _teach["note"] = "A recording or a test run is already going."
+    elif not task or task["status"] not in ("candidate", "verified"):
+        _teach["note"] = "Record that task again first."
+    else:
+        from actions.teach_uia import UiaScreen
+        loop = asyncio.get_running_loop()
+        params = {k: str(v) for k, v in (data.get("params") or {}).items()}
+        _teach.update(running=True, note="", lines=[])
+        _interrupt.clear()          # Stop from here on cancels this run
+
+        def step(line: str, ok: bool) -> None:
+            _teach["lines"].append(("✓ " if ok else "✗ ") + line)
+            asyncio.run_coroutine_threadsafe(_emit_teach(), loop)
+
+        def go() -> dict:
+            with UiaScreen() as screen:
+                return taught_tasks.replay(task, params, screen, on_step=step)
+        await _emit_teach()
+        try:
+            out = await asyncio.to_thread(go)
+            note = taught_tasks.record_outcome(task["id"], task["revision"], out)
+            head = "Done — every step checked." if out["ok"] else f"{out['summary']}."
+            _teach["note"] = f"{head} {note}".strip()
+        except Exception as exc:  # noqa: BLE001 — uiautomation missing, COM error
+            _teach["note"] = f"The test run couldn't run: {exc}"
+        finally:
+            _teach["running"] = False
+        await _emit_memory()
+    await _emit_teach()
+
+
 async def handle_memory_remember(data) -> None:
     memory_store.add_fact((data or {}).get("text") or "")
     await _emit_memory()
@@ -4650,6 +4763,8 @@ async def handle_memory_forget(data) -> None:
         memory_store.delete_fact(iid)
     elif kind in ("playbook", "learned") and iid:
         playbooks.remove_playbook(iid)      # exact-id match; a built-in gets hidden
+    elif kind == "taught" and iid:
+        taught_tasks.remove(iid)
     elif kind == "conversation" and iid:
         memory_store.delete_conversation(iid)
         await _emit_conversations()
@@ -5629,6 +5744,14 @@ async def main(use_text: bool) -> None:
     register_handler("memory.sync", handle_memory_sync)
     register_handler("memory_remember", handle_memory_remember)
     register_handler("memory_forget", handle_memory_forget)
+    # Taught tasks — local HUD only, never on the remote allowlist below.
+    register_handler("teach.windows", handle_teach_windows)
+    register_handler("teach.start", handle_teach_start)
+    register_handler("teach.finish", handle_teach_finish)
+    register_handler("teach.cancel", handle_teach_cancel)
+    register_handler("teach.save", handle_teach_save)
+    register_handler("teach.run", handle_teach_run)
+    taught_tasks.set_stop_check(_interrupted)
     register_handler("preview_html", handle_preview_html)
     register_handler("artifact", handle_artifact)
     # Android TV setup — local HUD only (host-configuring, never on the remote allowlist).

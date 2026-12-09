@@ -129,6 +129,8 @@ export function useWebSocket(view = "main") {
   const [artifacts, setArtifacts] = useState([]);          // Artifacts list, newest first, without content
   const [artifact, setArtifact] = useState(null);          // the one open in the viewer, with versions
   const [memory, setMemory] = useState(null);             // Memory view snapshot {facts, playbooks, learned, conversations, current, location}
+  const [teachState, setTeachState] = useState({});        // Memory ▸ Taught tasks (backend teach.state)
+  const [teachWindows, setTeachWindows] = useState(null);   // windows offered for a recording
   const [routineResult, setRoutineResult] = useState(null);  // last Memory ▸ Routines save {ok, message}
   const [devicePairing, setDevicePairing] = useState(null); // active QR pairing payload {ok,payload,pin,host,...}
   const [devices, setDevices] = useState([]);              // paired-phone roster
@@ -214,6 +216,12 @@ export function useWebSocket(view = "main") {
             break;
           case "memory":
             setMemory(msg.data || null);
+            break;
+          case "teach.state":
+            setTeachState(msg.data || {});
+            break;
+          case "teach.windows":
+            setTeachWindows(msg.data?.windows || []);
             break;
           case "artifacts":
             setArtifacts(Array.isArray(msg.data?.items) ? msg.data.items : []);
@@ -645,6 +653,12 @@ export function useWebSocket(view = "main") {
   const listMemory = useCallback(() => wsSend({ type: "memory_list" }), [wsSend]);
   const rememberFact = useCallback((text) => wsSend({ type: "memory_remember", data: { text } }), [wsSend]);
   const forgetMemory = useCallback((kind, id) => wsSend({ type: "memory_forget", data: { kind, id } }), [wsSend]);
+  // Taught tasks: record / finish / save / test-run (backend teach.*, local only).
+  const teachSend = useCallback((cmd, data = {}) => {
+    if (cmd === "windows") setTeachWindows(null);
+    wsSend({ type: `teach.${cmd}`, data });
+  }, [wsSend]);
+  const teach = { state: teachState, windows: teachWindows, send: teachSend };
   // Artifacts viewer: list / open / close / save / restore / delete (backend handle_artifact).
   const artifactCmd = useCallback((cmd, id = "", extra = {}) =>
     wsSend({ type: "artifact", data: { do: cmd, id, ...extra } }), [wsSend]);
@@ -785,7 +799,7 @@ export function useWebSocket(view = "main") {
     dismissWarning, clearAgentTasks, sendConfig, refreshModels, rerankModels, repairSetup, sendMessage, sendCommand, triggerListen, stopSpeech,
     stopControl, pauseControl, sendCorrection, finishListen, pttStart,
     resetConversation, newConversation, openConversation, deleteConversation, listConversations, clearConversations,
-    memory, listMemory, rememberFact, forgetMemory, saveRoutine, runRoutine, routineResult,
+    memory, listMemory, rememberFact, forgetMemory, saveRoutine, runRoutine, routineResult, teach,
     artifacts, artifact, artifactCmd,
     sendOcr, sendLocation, sendManualLocation, respondPermission, respondClarify, setMute, runAction,
     setBrowserOpen, sendUpload, sendScreen, setAlwaysOnMode, setConversationModeOn,

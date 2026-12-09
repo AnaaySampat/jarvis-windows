@@ -509,6 +509,7 @@ def function_declarations(places_ok: "bool | None" = None,
         *_phone_tools(),
         *_email_tools(),
         *_skill_tools(),
+        *_taught_tools(),
         *_mcp_tools(),
     ]
 
@@ -586,6 +587,22 @@ def _mcp_tools() -> list:
         return mcp_client.declarations()
     except Exception:  # noqa: BLE001 — a broken server never costs the palette
         return []
+
+
+def _taught_tools() -> list:
+    """`run_taught_task` (taught_tasks.py) — only once a taught task is verified."""
+    try:
+        import taught_tasks
+        if not taught_tasks.verified():
+            return []
+        desc = taught_tasks.tool_description()
+    except Exception:  # noqa: BLE001 — a broken store never costs the palette
+        return []
+    return [_fn("run_taught_task", desc,
+        {"task_id": _str("The task_id from the list."),
+         "parameters": _str('The listed parameters as a JSON object, values from the '
+                            'user\'s request, e.g. {"text_editor": "hello"}; {} when none.')},
+        ["task_id"])]
 
 
 def _skill_tools() -> list:
@@ -843,6 +860,8 @@ _SPEC = {
     "set_my_location":    lambda a: {"type": "set_location", "do": a.get("action", "set"),
                                      "place": a.get("place", "")},
     "get_news":          lambda a: {"type": "news", "topic": a.get("topic", "")},
+    "run_taught_task":   lambda a: {"type": "taught_task", "task_id": a.get("task_id", ""),
+                                    "parameters": a.get("parameters", "{}")},
     "set_reminder":      lambda a: {"type": "reminder", "when": a.get("when", ""),
                                     "text": a.get("text", "")},
     "manage_playbook":   lambda a: {"type": "playbook", "do": a.get("action", "list"),
