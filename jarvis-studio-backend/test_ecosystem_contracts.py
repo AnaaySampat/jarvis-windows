@@ -15,6 +15,17 @@ class EcosystemContractTests(unittest.TestCase):
                 validator = jsonschema.Draft7Validator(bundle["schemas"][fixture["schema"]])
                 self.assertEqual(validator.is_valid(fixture["value"]), fixture["valid"])
 
+    def test_vendored_device_contracts_match_their_pins(self):
+        # pc-tools-v1 and devices-v1 (contract_schema.bundle checks each file's SHA-256
+        # against manifest.json and refuses a mismatch); every golden fixture agrees.
+        import contract_schema as cs
+        for name in (cs.PC_TOOLS, cs.DEVICES):
+            bundle = cs.bundle(name)
+            for fixture in json.loads((cs.contract_dir(name) / "golden.json").read_text(encoding="utf-8")):
+                with self.subTest(contract=name, schema=fixture["schema"], valid=fixture["valid"]):
+                    validator = jsonschema.Draft7Validator(bundle["schemas"][fixture["schema"]])
+                    self.assertEqual(validator.is_valid(fixture["value"]), fixture["valid"])
+
     def test_android_and_windows_share_task_states(self):
         for fixture in json.loads((ec.CONTRACT_DIRECTORY / "task-states.json").read_text(encoding="utf-8")):
             self.assertEqual(ec.task_display_state(fixture["status"]), fixture["expected"])

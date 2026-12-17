@@ -1,5 +1,33 @@
 # Windows version — to-do
 
+## 0. 2026-12-17 — phone and PC together (contracts pc-tools-v1, devices-v1)
+
+Built and unit-tested here (backend → **790**, the Windows-only `test_files` one aside;
+GUI `npm test` 152, `npm run build`; the phone repo's `npm run test:contracts` matches
+all three vendored contracts). Nothing here has run against a real paired phone, and
+presence (idle / locked) only reads on Windows.
+
+- [ ] **Tools from the phone.** With Gmail connected on the PC, ask the phone "what did
+  Rohan email me about the invoice": the phone lists the PC's tools (`tools.list`, a
+  signed listing the phone verifies against the pinned host key) and its answer quotes
+  `gmail.search`. Turn an MCP server on or off on the PC: the next listing's revision
+  goes up and an old call answers `stale_listing`.
+- [ ] **Recent files.** Let JARVIS read Downloads; on the phone "what did I download on
+  my PC today?", then "send me that PDF": the file arrives on the phone (pull → offer →
+  fetch in 256 KiB parts), checksum checked.
+- [ ] **Presence.** Lock the PC (Win+L): within ~15 s the phone shows it as locked;
+  leave it 2 min / 15 min untouched for idle / away.
+- [ ] **From the phone.** Hand over a link (opens in the default browser), text (HUD +
+  clipboard) and a photo (`Downloads\JARVIS\photo.jpg`, then `photo (2).jpg`). Turn each
+  switch off in Settings ▸ Devices ▸ Phone: the phone hears `not_accepted`.
+- [ ] **"Send my latest download to my phone".** The PC asks first, naming the file; the
+  reply says what the phone reported. With JARVIS closed on the phone: "didn't answer
+  within 10 seconds", never "sent".
+- [ ] **"Continue this on my phone"** with a page open in Chrome/Edge: a notification
+  on the phone opens the same page. From WhatsApp it asks first.
+- [ ] **Packaged build.** The installer carries `contracts/pc-tools-v1` and
+  `contracts/devices-v1` (`jarvis-backend.spec`); without them the tools stay off.
+
 ## 0. 2026-10-21 — seeing what JARVIS does, connectors, the phone through the PC, agent mode
 
 Built and unit-tested here (backend `python -m unittest` → **508**, the Windows-only

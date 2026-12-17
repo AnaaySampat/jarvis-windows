@@ -198,13 +198,19 @@ def _attr(obj, *names, default=None):
 
 
 def _tool_entry(t) -> dict:
-    schema = to_schema(_attr(t, "input_schema", "inputSchema", default={}) or {})
+    raw = _attr(t, "input_schema", "inputSchema", default={}) or {}
+    schema = to_schema(raw)
     props = schema.get("properties", {}) if schema.get("type") == "OBJECT" else {}
     ann = _attr(t, "annotations")
     return {"name": str(t.name),
             "description": str(_attr(t, "description", default="") or "")[:500],
             "schema": schema if props else None,
-            "read_only": bool(ann is not None and _attr(ann, "read_only_hint", "readOnlyHint")),
+            # The server's own JSON Schema, for the read-only tools the PC lends the
+            # phone (pc_tools.py maps it to the contract's subset or leaves the tool out).
+            "input_schema": json.loads(json.dumps(raw)) if isinstance(raw, dict) else {},
+            "read_only": ann is not None and _attr(ann, "read_only_hint", "readOnlyHint") is True,
+            "destructive": bool(ann is not None and
+                                _attr(ann, "destructive_hint", "destructiveHint")),
             "json_args": [k for k, v in props.items() if v.get("_json")]}
 
 
@@ -366,6 +372,26 @@ def summary() -> str:
 
 def server_names() -> "list[str]":
     return [s.name for s in _ready()]
+
+
+def read_only_tools() -> "list[tuple[str, dict]]":
+    """(server, tool) for every connected server's tools whose own annotations say they
+    only read (``readOnlyHint`` true, not ``destructiveHint``) — what the PC may lend the
+    paired phone (pc_tools.py). A server the user trusts doesn't make a tool read-only."""
+    return [(srv.name, t) for srv in _ready() for t in srv.tools
+            if t.get("read_only") is True and not t.get("destructive")]
+
+
+async def call_read_only(server: str, tool: str, args: dict) -> "tuple[bool, str]":
+    """Call one read-only tool on the main loop (pc_tools.py). LookupError when the
+    server isn't connected or the tool no longer says it only reads."""
+    srv = next((s for s in _ready() if s.name == server), None)
+    entry = next((t for t in (srv.tools if srv else ()) if t["name"] == tool), None)
+    if srv is None or entry is None or entry.get("read_only") is not True \
+            or entry.get("destructive"):
+        raise LookupError(f"{server} isn't connected")
+    result = await srv.session.call_tool(tool, dict(args or {}))
+    return _flatten(result)
 
 
 def resolve(fname: str) -> "tuple[Server | None, dict | None]":

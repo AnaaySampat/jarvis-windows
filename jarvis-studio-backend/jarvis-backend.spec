@@ -123,6 +123,9 @@ hiddenimports = [
 
 # ── Data files & native libs the above packages load at runtime ─────────────
 datas = [("chrome-extension", "chrome-extension")]   # Settings ▸ Connectors ▸ Chrome
+# The phone ↔ PC contracts (contract_schema.py reads them from sys._MEIPASS/contracts).
+datas += [(str(root.parent / "contracts" / n), f"contracts/{n}")
+          for n in ("pc-tools-v1", "devices-v1")]
 binaries = []
 
 # openWakeWord ships its melspectrogram / embedding / "hey_jarvis" ONNX models as

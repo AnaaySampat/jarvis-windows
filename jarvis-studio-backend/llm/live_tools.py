@@ -472,7 +472,7 @@ def function_declarations(places_ok: "bool | None" = None,
     ]
 
 
-PHONE_TOOLS = ("phone_command",)
+PHONE_TOOLS = ("phone_command", "send_to_phone", "continue_on_phone")
 
 
 def _phone_paired() -> bool:
@@ -494,7 +494,23 @@ def _phone_tools() -> list:
         "phone' or asks for an alarm. Give the request as the user would say it to the "
         "phone ('set an alarm for 7am called gym'). The phone answers with what really "
         "happened; JARVIS must be open on it (or recently used) to answer.",
-        {"request": _str("The request for the phone, in plain words.")}, ["request"])]
+        {"request": _str("The request for the phone, in plain words.")}, ["request"]),
+        # device_link.py (devices-v1): only to the owner's own paired phone.
+        _fn("send_to_phone",
+            "Send one file from this PC to the user's own paired phone (it lands in the "
+            "phone's JARVIS downloads). Give a full path inside a folder the user lets you "
+            "read, or 'latest download' for the newest file in Downloads. The user approves "
+            "each send; the phone reports whether it saved the file — say only what it "
+            "reported.",
+            {"file": _str("A full path, or 'latest download'.")}, ["file"]),
+        _fn("continue_on_phone",
+            "Hand the user's current browser page, a link, or some text to their own paired "
+            "phone, which shows it as a notification to tap ('continue this on my phone'). "
+            "With no url or text, the page open in the browser goes. The phone reports "
+            "whether it showed it.",
+            {"url": _str("An http(s) link; leave out for the browser's current page."),
+             "text": _str("Text to hand over instead of a link."),
+             "title": _str("A short title for the notification.")})]
 
 
 EMAIL_TOOLS = ("check_email", "read_email", "draft_email")
@@ -636,7 +652,8 @@ def groups() -> dict:
     out = dict(GROUPS)
     if _phone_paired():
         out["phone"] = ("The user's paired phone: alarms, timers, reminders, flashlight, "
-                        "ringer, Do Not Disturb, its volume and music", PHONE_TOOLS)
+                        "ringer, Do Not Disturb, its volume and music; sending it a file "
+                        "or handing it the browser's page", PHONE_TOOLS)
     if _email_connected():
         out["email"] = ("The user's email: check or search the inbox, read a message, "
                         "write a draft (never sends)", EMAIL_TOOLS)
@@ -659,7 +676,8 @@ def _group_of(name: str) -> "str | None":
 
 
 _PHONE_CUE = re.compile(r"\b(my phone|the phone|on (?:my )?(?:phone|mobile)|phone'?s|"
-                        r"(?:my )?mobile|alarms?|wake me)\b", re.IGNORECASE)
+                        r"(?:my )?mobile|alarms?|wake me|to (?:my )?(?:phone|mobile)|"
+                        r"continue (?:this |it )?on)\b", re.IGNORECASE)
 
 
 _EMAIL_CUE = re.compile(r"\b(e-?mails?|mail|inbox|gmail|unread|draft|repl(?:y|ied) to|"
@@ -829,6 +847,9 @@ _SPEC = {
                                     "new_task": a.get("new_task", "")},
     "load_tools":        lambda a: {"type": "load_tools", "groups": _group_list(a.get("groups"))},
     "phone_command":     lambda a: {"type": "phone_command", "request": a.get("request", "")},
+    "send_to_phone":     lambda a: {"type": "send_to_phone", "file": a.get("file", "")},
+    "continue_on_phone": lambda a: {"type": "continue_on_phone", "url": a.get("url", ""),
+                                    "text": a.get("text", ""), "title": a.get("title", "")},
     "send_to_me":        lambda a: {"type": "send_to_me", "text": a.get("text", ""),
                                     "attach": a.get("attach", ""), "via": a.get("via", "")},
     "check_email":       lambda a: {"type": "email_search", "query": a.get("query", ""),
