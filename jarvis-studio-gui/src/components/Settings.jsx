@@ -76,8 +76,30 @@ function timeAgo(epochS) {
 // is the pairing approval, so a device that only grabbed the QR can't pair. Manage
 // /revoke paired devices below. The task passkey is set here; entry and approvals
 // happen on the phone for each new task.
+/** devices-v1 (backend: device_link.py): what this PC does with what the paired phone
+ *  sends. Saved with the rest of Settings as `devices: { open_handoffs, accept_files }`. */
+function PhoneAndPcCard({ value, onChange }) {
+  if (!value || !onChange) return null;
+  return (
+    <Card title="Phone and PC together"
+          sub="Your paired phone can hand this PC a link or some text, and send it files. Only your own paired phone, never anyone else.">
+      <Row label title="Open what my phone hands over"
+           desc="A link opens in your browser; text shows in JARVIS and goes to the clipboard.">
+        <Switch checked={value.open_handoffs} label="Open what my phone hands over"
+                onChange={(on) => onChange({ ...value, open_handoffs: on })} />
+      </Row>
+      <Row label title="Accept files from my phone"
+           desc={<>Saved in <b>Downloads\JARVIS</b>, never over a file that's there. Apps and scripts are always refused.</>}>
+        <Switch checked={value.accept_files} label="Accept files from my phone"
+                onChange={(on) => onChange({ ...value, accept_files: on })} />
+      </Row>
+    </Card>
+  );
+}
+
 function RemotePairingSection({ devicePairing, devices, onCreatePairing,
-  onListDevices, onRevokeDevice, taskPasskeyState, onLoadTaskPasskey, onSetTaskPasskey }) {
+  onListDevices, onRevokeDevice, taskPasskeyState, onLoadTaskPasskey, onSetTaskPasskey,
+  phoneAndPc, onPhoneAndPc }) {
   const [qr, setQr] = useState("");
   useEffect(() => { onListDevices && onListDevices(); }, []);  // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -159,6 +181,8 @@ function RemotePairingSection({ devicePairing, devices, onCreatePairing,
         </Row>
       ))}
     </Card>
+
+    <PhoneAndPcCard value={phoneAndPc} onChange={onPhoneAndPc} />
   </>);
 }
 
@@ -689,7 +713,8 @@ function DevicesSection(props) {
       <RemotePairingSection devicePairing={props.devicePairing} devices={props.devices}
                             onCreatePairing={props.onCreatePairing} onListDevices={props.onListDevices}
                             onRevokeDevice={props.onRevokeDevice} taskPasskeyState={props.taskPasskeyState}
-                            onLoadTaskPasskey={props.onLoadTaskPasskey} onSetTaskPasskey={props.onSetTaskPasskey} />
+                            onLoadTaskPasskey={props.onLoadTaskPasskey} onSetTaskPasskey={props.onSetTaskPasskey}
+                            phoneAndPc={props.phoneAndPc} onPhoneAndPc={props.onPhoneAndPc} />
     )}
     {tab === "tv" && <TvSection tvState={props.tvState} onTv={props.onTv} />}
     {tab === "whatsapp" && <WhatsAppSection waState={props.waState} onWhatsApp={props.onTv} />}
@@ -893,7 +918,7 @@ const SECTIONS = [
   { id: "files", label: "Files & Location", icon: "folder", desc: "Where JARVIS saves things, what it may read, and where you are.",
     words: "storage folder directories files read location weather pin skills terminal" },
   { id: "devices", label: "Devices", icon: "phone", desc: "Your phone, Android TV and WhatsApp.",
-    words: "phone remote pairing qr pin passkey password task tailscale devices mobile tv television android adb netflix whatsapp message chat wake lan" },
+    words: "phone remote pairing qr pin passkey password task tailscale devices mobile tv television android adb netflix whatsapp message chat wake lan handoff hand over files clipboard downloads" },
   { id: "connectors", label: "Connectors", icon: "plug", desc: "Gmail, GitHub, Notion, Google Calendar and more — set up in a minute.",
     words: "connectors connect gmail email mail inbox imap app password github notion google calendar todoist home assistant brave search zapier slack folders integrations apps" },
   { id: "mcp", label: "MCP Servers", icon: "plug", desc: "Extra tools from Model Context Protocol servers.",
@@ -966,6 +991,10 @@ export default function Settings({ sysInfo, onClose, onSave, onSaved, onSetLocat
     (sysInfo.autopilot_thinking ?? -1) === 0 ? "off" : "dynamic");
   const [autopilotVision, setAutopilotVision] = useState(sysInfo.autopilot_vision !== false);
   const [agentMode, setAgentMode] = useState(!!sysInfo.agent_mode);
+  const [phoneAndPc, setPhoneAndPc] = useState({
+    open_handoffs: sysInfo.devices?.open_handoffs !== false,
+    accept_files: sysInfo.devices?.accept_files !== false,
+  });
   const [taskTier, setTaskTier] = useState(sysInfo.task_tier || "auto");   // shared with the chat picker
   const [ovlEnabled, setOvlEnabled] = useState(sysInfo.overlay?.enabled !== false);
   const [ovlApps, setOvlApps] = useState(sysInfo.overlay?.apps ?? []);
@@ -993,6 +1022,7 @@ export default function Settings({ sysInfo, onClose, onSave, onSaved, onSetLocat
     autopilot_thinking: autopilotThinking === "off" ? 0 : -1,
     autopilot_vision: autopilotVision,
     agent_mode: agentMode,
+    devices: phoneAndPc,
     task_tier: taskTier === "auto" ? "" : taskTier,
     provider_mode: providerMode,
   };
@@ -1493,7 +1523,8 @@ export default function Settings({ sysInfo, onClose, onSave, onSaved, onSetLocat
               <DevicesSection devicePairing={devicePairing} devices={devices} onCreatePairing={onCreatePairing}
                               onListDevices={onListDevices} onRevokeDevice={onRevokeDevice}
                               taskPasskeyState={taskPasskeyState} onLoadTaskPasskey={onLoadTaskPasskey} onSetTaskPasskey={onSetTaskPasskey}
-                              tvState={tvState} waState={waState} onTv={onTv} />
+                              tvState={tvState} waState={waState} onTv={onTv}
+                              phoneAndPc={phoneAndPc} onPhoneAndPc={setPhoneAndPc} />
             )}
             {current.id === "connectors" && (<>
               <ChromeCard chrome={connState?.chrome} onSend={onTv} onSave={onSave} />

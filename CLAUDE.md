@@ -25,6 +25,9 @@ WebSocket also serves a cryptographically paired phone over Tailscale. See
 | "Send it to me" — the owner's own WhatsApp chat or mailbox, no recipient | `jarvis-studio-backend/actions/send_me.py` |
 | Connectors (Gmail over IMAP, preset MCP servers) | `jarvis-studio-backend/connectors.py`, `actions/email_box.py`, Settings ▸ Connectors |
 | Commands to the paired phone ("set an alarm on my phone", also from WhatsApp) | `jarvis-studio-backend/phone_link.py`, `phone.result` handler |
+| The PC's read-only tools lent to the phone (contract `pc-tools-v1`: signed `tools.listing`, `tools.call` → `tools.result`; Gmail, read-only MCP tools, `files.recent`) | `jarvis-studio-backend/pc_tools.py`, `main._pc_tools_list/_pc_tools_call` |
+| Phone ↔ PC (contract `devices-v1`): presence in `node.status`, hand-offs both ways, files both ways by opaque id; the `send_to_phone` / `continue_on_phone` tools; Settings ▸ Devices ▸ Phone ▸ *Phone and PC together* | `jarvis-studio-backend/device_link.py`, `device_artifacts.py` |
+| Vendored contracts and their runtime checker (manifest pins; a draft-07 subset that fails closed) | `contracts/{ecosystem,pc-tools,devices}-v1/` (copied byte for byte from the phone repo; `npm run test:contracts` there checks them), `jarvis-studio-backend/contract_schema.py` |
 | Raw actions (apps, fs, computer, browser) | `jarvis-studio-backend/actions/` |
 | Android TV (network ADB, screen capture) / TV operator by sight | `jarvis-studio-backend/actions/tv.py` / `tv_operator.py` — Netflix blocks every screenshot (DRM, by design) |
 | "Send this to the TV" (what's playing: Windows media controls + the browser's address bar) | `jarvis-studio-backend/actions/now_playing.py`, `tv.cast` |
@@ -51,7 +54,7 @@ cd jarvis-studio-backend; python -m unittest discover -s . -p "test_*.py" -t .
 cd jarvis-studio-gui; npm run build
 ```
 
-536 backend tests, no network or API keys needed (one, in `test_files.py`, can only pass on Windows). GUI: `npm test` (vitest), `npm run lint`. CI runs them too (`.github/workflows/ci.yml`
+790 backend tests, no network or API keys needed (one, in `test_files.py`, can only pass on Windows). GUI: `npm test` (vitest), `npm run lint`. CI runs them too (`.github/workflows/ci.yml`
 installs a hand-picked minimum — add to that list if a new test needs a module).
 For anything touching the live voice/WS wiring, run the app (`python start.py`),
 don't stop at compiling.

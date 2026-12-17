@@ -40,6 +40,7 @@ landed, and corrects itself when it didn't.
 | 🌐 **Browser autopilot** | Goal in, result out. Runs in your own signed-in Chrome through the JARVIS extension (in its own tabs, never yours), or in a browser JARVIS owns, with approvals for anything risky. Watch every step and screenshot in the Agent Activity panel. |
 | 🖥️ **Desktop control** | Opens, closes and operates Windows apps through UI Automation. Off until you arm it, with a live "JARVIS CONTROLLING" bar to pause or correct it. |
 | 📱 **Phone remote** | QR + PIN pairing, signed messages, WebRTC screen streaming. A phone can run tasks but can never touch the PC's keys or settings. |
+| 🔁 **Phone and PC together** | The paired phone can use the PC's read-only tools (your Gmail, read-only MCP tools, recent files), sees whether you're at the PC, and hands it a link (opens in the browser), text (to the clipboard) or a file (to Downloads\JARVIS). The other way: "send my latest download to my phone", "continue this on my phone". Each side reports what really happened; two switches in Settings ▸ Devices ▸ Phone. |
 | 💬 **WhatsApp** | Optional: link JARVIS to your WhatsApp and message it from anywhere ("Jarvis, send me a screenshot"). Replies and approvals come back in the chat; voice notes work. A long task shows its steps as it goes, and "Jarvis, status" says what it's doing right now. |
 | 🧭 **Agent mode** | Optional: seven agents — chat, desktop, browser, research, files, scheduler, content. Pick one on the agent row or with `@files …`, or let the coordinator plan a task that needs several ("find the cheapest flight to Goa and write it in Notepad"). The chat shows them working together: what each hands the next, and the questions they ask each other. |
 | 🔌 **Connectors** | Gmail (read, search, write drafts; never sends) with just an app password, plus one-form set-up for GitHub, Notion, Google Calendar, Todoist, Home Assistant, Brave Search, your folders and Zapier. |
@@ -194,6 +195,13 @@ starting with JARVIS's name:
   alarms, timers, reminders and switches only, and JARVIS on it has to be open or
   recently used to answer. The phone can also answer WhatsApp itself while the PC is
   off: see the phone app's Settings ▸ PC & WhatsApp.
+- **Files and pages between the two.** "Send my latest download to my phone" (asked
+  every time, naming the file) and "continue this on my phone" (the page in your
+  browser becomes a notification there). From the phone, a link opens in the PC's
+  browser, text lands on the clipboard and a file in `Downloads\JARVIS`, never over
+  one that's there; apps and scripts are always refused. Switch either off in
+  Settings ▸ Devices ▸ Phone ▸ *Phone and PC together*. The phone can also search your
+  Gmail on the PC and list recent files in folders you let JARVIS read — read only.
 
 It needs the `neonize` package: `pip install -r requirements.txt` from source; the
 installer includes it. It uses an unofficial

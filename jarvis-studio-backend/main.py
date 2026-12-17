@@ -59,6 +59,8 @@ import routines
 import mcp_client
 import connectors
 import phone_link
+import pc_tools
+import device_link
 import turn_recorder
 import reminders
 import playbooks
@@ -3435,6 +3437,27 @@ async def handle_phone_result(data) -> None:
         phone_link.on_result(current_authenticated_device(), data)
 
 
+def _from_phone(fn):
+    """A devices-v1 / pc-tools-v1 message from the paired phone (pc_tools.py,
+    device_link.py): only an authenticated remote device, answered on its own link."""
+    async def handler(data) -> None:
+        if not is_current_sender_remote():
+            return
+        device = current_authenticated_device()
+        if device:
+            await fn(device, data)
+    return handler
+
+
+async def _pc_tools_list(device: str, data) -> None:
+    await pc_tools.handle_list(data, lambda event, out: send_to_device(device, event, out))
+
+
+async def _pc_tools_call(device: str, data) -> None:
+    await pc_tools.handle_call(device, data,
+                               lambda event, out: send_to_device(device, event, out))
+
+
 async def handle_whatsapp_state(_data) -> None:
     await _emit_whatsapp()
 
@@ -4184,6 +4207,10 @@ async def handle_set_config(data) -> None:
     if isinstance(data.get("digest"), dict):
         import memory_digest
         memory_digest.save_settings(data["digest"])
+    if isinstance(data.get("devices"), dict):
+        # Settings ▸ Devices ▸ Phone: what the phone may hand over (device_link.py).
+        device_link.save_settings(data["devices"])
+        _track_task(device_link.push_status_if_changed(), "device status")
     if data.get("skills_open"):
         import skill_files
         try:
@@ -5435,6 +5462,12 @@ async def main(use_text: bool) -> None:
             "memory.sync",
             # The answer to a command this PC sent the phone (phone_link.py).
             "phone.result",
+            # The PC's read-only tools, lent to the phone (pc_tools.py, pc-tools-v1).
+            "tools.list", "tools.call",
+            # Phone and PC as one JARVIS (device_link.py, devices-v1): node status,
+            # hand-offs and files both ways, every one checked against the contract.
+            "node.hello", "handoff.offer", "handoff.result", "artifact.offer",
+            "artifact.fetch", "artifact.chunk", "artifact.done", "artifact.pull",
             # Live remote-desktop: WebRTC screen signalling + direct input.
             "webrtc_offer", "webrtc_ice", "stop_screen",
             "arm_control", "disarm_control", "remote_input", "gesture_action",
@@ -5460,6 +5493,19 @@ async def main(use_text: bool) -> None:
         register_handler("disarm_control", handle_disarm_control)
         register_handler("remote_input", handle_remote_input)
         register_handler("phone.result", handle_phone_result)
+        register_handler("tools.list", _from_phone(_pc_tools_list))
+        register_handler("tools.call", _from_phone(_pc_tools_call))
+        register_handler("node.hello", _from_phone(device_link.on_hello))
+        register_handler("handoff.offer", _from_phone(device_link.on_handoff_offer))
+        register_handler("handoff.result", _from_phone(device_link.on_handoff_result))
+        register_handler("artifact.offer", _from_phone(device_link.on_artifact_offer))
+        register_handler("artifact.fetch", _from_phone(device_link.on_artifact_fetch))
+        register_handler("artifact.chunk", _from_phone(device_link.on_artifact_chunk))
+        register_handler("artifact.done", _from_phone(device_link.on_artifact_done))
+        register_handler("artifact.pull", _from_phone(device_link.on_artifact_pull))
+        pc_tools.configure(_device_registry.host_id, pc_tools.registry_signer(_device_registry))
+        device_link.configure(asyncio.get_running_loop(), send_to_device, connected_device_ids,
+                              _device_registry.host_id)
         # "Send it to me": the owner's own WhatsApp chat or mailbox (actions/send_me.py).
         from actions import send_me
         send_me.attach_main(asyncio.get_running_loop(), lambda: _wa)
@@ -5527,6 +5573,9 @@ async def main(use_text: bool) -> None:
         asyncio.create_task(heartbeat_loop()),
         asyncio.create_task(digest_loop()),
     ]
+    if _device_registry is not None:
+        # Tell paired phones when the user comes to or leaves this PC (devices-v1).
+        hud_tasks.append(asyncio.create_task(device_link.presence_loop()))
     # The WhatsApp channel, when the user turned it on (Settings ▸ Devices).
     if whatsapp_channel.settings()["enabled"]:
         _track_task(_start_whatsapp(), "whatsapp")

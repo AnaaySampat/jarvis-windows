@@ -177,6 +177,9 @@ def _describe(spec: dict, atype: str) -> str:
         return f"do this on the {where}: {goal}"
     if atype == "phone_command":
         return f"ask your phone to: {spec.get('request') or spec.get('text') or 'do something'}"
+    if atype == "continue_on_phone":
+        what = spec.get("url") or ("some text" if spec.get("text") else "the page in your browser")
+        return f"hand {what} to your phone"
     if atype == "send_to_me":
         what = spec.get("attach") or "a message"
         return f"send {what} to you (your own WhatsApp or email)"
@@ -227,6 +230,12 @@ def _local_permission(spec: dict) -> "Tuple[bool, str, str]":
         gated, desc = mcp_client.needs_approval(spec)
         if gated:
             return True, "mcp", desc
+    # A file leaving this PC for the paired phone (device_link.py): asked about every
+    # time, naming the file, like reading one. The phone then takes it only while its
+    # own "accept files from my PC" switch is on.
+    if atype == "send_to_phone":
+        import device_link
+        return True, "send_to_phone", device_link.describe(spec)
     # Reading a file is read-only, but the user wants to approve every read.
     if atype in ("read_file", "cat", "view_file", "read_pdf", "pdf_read", "open_pdf"):
         target = spec.get("path") or spec.get("target") or "that file"
@@ -1129,6 +1138,9 @@ def _run_one_impl(spec: dict) -> dict:
     elif atype == "phone_command":
         import phone_link
         return phone_link.run(spec)
+    elif atype in ("send_to_phone", "continue_on_phone"):
+        import device_link
+        return device_link.run(spec)
     elif atype == "send_to_me":
         from actions import send_me
         return send_me.run(spec)

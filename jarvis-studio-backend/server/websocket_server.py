@@ -1005,6 +1005,20 @@ async def emit(event: str, data):
     )
 
 
+async def emit_local(event: str, data) -> None:
+    """Like :func:`emit`, to the local HUD only and past no tap: for what another
+    device sent (a hand-off's text), which must never end up in a WhatsApp turn's
+    reply or an agent's report just because it arrived while one was running."""
+    clients = [client for client in tuple(_clients) if _is_loopback(client) and client_accepts_event(client, event)]
+    if not clients:
+        return
+    message = json.dumps({"event": event, "data": data})
+    await asyncio.gather(
+        *[client.send(message) for client in clients],
+        return_exceptions=True,
+    )
+
+
 async def _send_payload(client: WebSocketServerProtocol, payload: dict) -> None:
     """Serialize one payload, signing every authenticated remote host message."""
     wire = dict(payload)
